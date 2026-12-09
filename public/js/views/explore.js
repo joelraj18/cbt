@@ -7,6 +7,7 @@ import { COURSES } from '../data/courses.js';
 import { PROGRAMS } from '../data/programs.js';
 import { research } from '../data/research.js';
 import { pageHead } from '../ui/components.js';
+import { countLines } from '../lib/selftalk.js';
 
 const tile = (href, ic, title, text) => html`<a class="tile" href="${href}"><span class="tile-icon" aria-hidden="true">${icon(ic)}</span><span class="tile-text"><strong>${title}</strong><span>${text}</span></span>${icon('arrow')}</a>`;
 
@@ -25,6 +26,7 @@ export async function exploreView() {
         ${tile('#/programs', 'calendar', 'Daily programmes', `${PROGRAMS.length} programmes: one short lesson and task a day for 2–4 weeks.`)}
         ${tile('#/toolbox', 'leaf', 'Quick tools for hard moments', 'Breathing, grounding, urge surfing and more — no sign-up, no waiting.')}
         ${tile('#/check-in', 'clipboard', 'Check-ins', 'Short questionnaires that show where you are and what is changing.')}
+        ${tile('#/lines', 'quote', 'Things to say to yourself', `${countLines().total} believable self-talk lines for every topic and hard moment.`)}
       </div>
     </section>
 

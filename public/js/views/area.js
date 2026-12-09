@@ -8,6 +8,8 @@ import { research } from '../data/research.js';
 import { ASSESSMENT_BY_ID } from '../data/assessments.js';
 import { areaStyle, adSlot, cite, exerciseCard, pageHead, refCard, REF_BY_ID, crisisCallout, notFoundPage } from '../ui/components.js';
 import { cycleBlock, mountCycles } from '../ui/cycle.js';
+import { linesForArea, linesFor } from '../lib/selftalk.js';
+import { getSelfTalk, linesBlock } from '../ui/selftalk.js';
 
 export async function areasView() {
   return {
@@ -31,6 +33,8 @@ export async function areaView({ params }) {
   const lastCheck = store.query({ kind: 'assessment', type: a.checkin })[0];
   const count = (id) => store.query({ type: id }).length;
   const cycles = [{ id: a.id, name: a.short, ...a.cycle }];
+  const st = await getSelfTalk();
+  const myLines = linesForArea(a.id).slice(0, 4);
 
   const top = exs.slice(0, 6), rest = exs.slice(6);
   const card = (ex) => exerciseCard(ex, { stats: html`${a.startHere.includes(ex.id) ? html`<span class="badge ev-B">Start here</span>` : ''}${count(ex.id) ? html`<span>${icon('check', 'icon')} done ${count(ex.id)}×</span>` : ''}<span>${ex.frequency.split(';')[0]}</span>` });
@@ -56,6 +60,8 @@ export async function areaView({ params }) {
         ${rest.length ? html`<div class="grid" style="--min:280px;margin-top:14px">${rest.map(card)}</div>` : ''}
         ${cross.length ? html`<h3 style="margin-top:24px">Also useful for ${a.name.toLowerCase()}</h3><div class="grid" style="--min:260px">${cross.map((ex) => exerciseCard(ex))}</div>` : ''}</details>` : ''}
     </section>
+
+    ${linesBlock(myLines, st, { title: 'Things to say to yourself', lede: 'Short, believable lines for the hard moments — tap the heart to keep one.', href: `#/lines?area=${a.id}`, moreLabel: `All ${linesFor({ topic: a.id }).length} lines for ${a.name.toLowerCase()}` })}
 
     <section class="section stack" style="--gap:12px">
       ${fold('signs', 'Common signs', html`<ul class="ticks" style="margin:0">${a.signs.map((x) => html`<li>${x}</li>`)}</ul>`)}

@@ -3,6 +3,7 @@
 // and a safety screen whenever someone may be at risk. Free text is understood on this device only.
 import { html, on, toast } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { celebrate } from '../ui/motion.js';
 import { go } from '../core/router.js';
 import { perf } from '../core/perf.js';
 import { QUESTIONS, CONCERNS } from '../data/pathfinder.js';
@@ -85,7 +86,7 @@ export async function startView({ query = {} } = {}) {
         <h1 class="q-text">${Q.text}</h1>
         ${Q.help ? html`<p class="muted" style="margin:-4px 0 18px">${Q.help}</p>` : ''}
         <div class="answers ${multi ? 'multi' : ''} ${options.length === 5 && qid === 'feeling' ? 'scale' : ''}" role="group" aria-label="Answers">
-          ${options.map((o) => html`<button type="button" class="answer" data-answer="${o.value}" ${multi ? html`aria-pressed="${chosen.has(o.value)}"` : ''}>${o.icon ? icon(o.icon) : ''}<span>${o.label}</span></button>`)}
+          ${options.map((o) => html`<button type="button" class="answer" data-answer="${o.value}" ${multi ? html`aria-pressed="${String(chosen.has(o.value))}"` : ''}>${o.icon ? icon(o.icon) : ''}<span>${o.label}</span></button>`)}
         </div>
         ${multi ? html`<div class="cluster" style="margin-top:16px"><button class="btn primary" type="button" data-continue ${chosen.size ? '' : html`disabled`}>Continue ${icon('arrow')}</button><button class="btn ghost" type="button" data-freetext>${icon('edit')} Describe it in my own words</button></div>` : ''}
         <div class="finder-foot">
@@ -113,7 +114,7 @@ export async function startView({ query = {} } = {}) {
         ${topBar(Math.min(questionsEstimate(s.answers), s.history.length + 1), questionsEstimate(s.answers))}
         <h1 class="q-text">Thanks for telling me.</h1>
         <p class="muted" style="margin:-4px 0 14px">${r.areas.length ? html`It sounds like this is mostly about the highlighted ${r.areas.length > 1 ? 'areas' : 'area'} below. Change anything that doesn’t fit.` : 'I couldn’t quite tell which area this is about — that’s okay. Choose what fits, or continue and I’ll ask two quick questions.'}</p>
-        <div class="answers multi" role="group" aria-label="Areas">${opts.map((o) => html`<button type="button" class="answer" data-pick="${o.value}" aria-pressed="${picked.has(o.value)}">${icon(o.icon)}<span>${o.label}</span></button>`)}</div>
+        <div class="answers multi" role="group" aria-label="Areas">${opts.map((o) => html`<button type="button" class="answer" data-pick="${o.value}" aria-pressed="${String(picked.has(o.value))}">${icon(o.icon)}<span>${o.label}</span></button>`)}</div>
         ${heard.length || r.lowEnergy ? html`<p class="small faint" style="margin:12px 0 0">${heard.length ? html`I noticed: ${heard.map((w, i) => html`${i ? ', ' : ''}“${w}”`)}. ` : ''}${r.lowEnergy ? 'You mentioned feeling tired, so I’ll keep the steps small.' : ''}</p>` : ''}
         <div class="cluster" style="margin-top:16px"><button class="btn primary" type="button" data-readback-go>${picked.size ? 'That’s right — continue' : 'Continue'} ${icon('arrow')}</button><button class="btn ghost" type="button" data-freetext>Write it again</button></div></div>`;
     }
@@ -204,7 +205,7 @@ export async function startView({ query = {} } = {}) {
         const rec = recommendPaths(s.answers);
         const spec = s.chosenSpec || rec.primary;
         b.disabled = true;
-        if (await startPath(spec, profileOf(s.answers))) { clear(); toast('Your path is ready.'); go('/path', { started: '1' }); }
+        if (await startPath(spec, profileOf(s.answers))) { clear(); toast('Your path is ready.'); celebrate({ count: 120 }); go('/path', { started: '1' }); }
         else b.disabled = false;
       }),
     ];

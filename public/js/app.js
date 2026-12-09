@@ -4,7 +4,7 @@ import { html, raw, $, on, pref, debounce, esc, toast } from './core/dom.js';
 import { icon } from './core/icons.js';
 import { perf } from './core/perf.js';
 import { store } from './core/store.js';
-import { route, startRouter, onRoute, go } from './core/router.js';
+import { route, startRouter, onRoute, go, setTransition } from './core/router.js';
 import { fmtMs, fmtNum, fmtTime } from './core/format.js';
 import { AREAS, areaColor } from './data/areas.js';
 import { EXERCISES } from './data/exercises/index.js';
@@ -36,13 +36,16 @@ import { standardsView } from './views/standards.js';
 import { startView } from './views/start.js';
 import { pathView } from './views/path.js';
 import { exploreView } from './views/explore.js';
+import { linesView } from './views/lines.js';
+import { initSelfTalk } from './ui/selftalk.js';
 import { initPathBar, refreshPathBar } from './ui/pathbar.js';
+import { initMotion, enhance, withTransition } from './ui/motion.js';
 import { initInstall } from './lib/install.js';
 
 const NAV_ICON = { today: 'sun', path: 'flag', explore: 'map', learn: 'book', reports: 'chart' };
 /** Which main menu item a page belongs to (so the menu always shows where you are). */
 const NAV_FOR = { today: 'today', path: 'path', start: 'path', explore: 'explore', areas: 'explore', area: 'explore', exercise: 'explore', toolbox: 'explore',
-  programs: 'explore', course: 'explore', 'check-in': 'explore', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
+  programs: 'explore', course: 'explore', 'check-in': 'explore', lines: 'explore', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
   reports: 'reports', journal: 'reports', mood: 'reports', plan: 'reports' };
 const NAV = [
   ['#/today', 'Today', 'today'], ['#/path', 'My path', 'path'], ['#/explore', 'Explore', 'explore'], ['#/learn', 'Learn', 'learn'], ['#/reports', 'Progress', 'reports'],
@@ -51,7 +54,7 @@ const NAV = [
 /* ---------------- header / drawer / footer ---------------- */
 function renderHeader() {
   $('#site-header').innerHTML = String(html`<div class="container header-row">
-    <a class="brand" href="#/" aria-label="${SITE.name} home">${raw(LOGO)}<span>${SITE.name}<small>Evidence-based · private</small></span></a>
+    <a class="brand" href="#/" aria-label="${SITE.name} home">${raw(logo('logo-h'))}<span>${SITE.name}<small>Evidence-based · private</small></span></a>
     <nav class="main-nav" aria-label="Main">${NAV.map(([h, l, s]) => html`<a href="${h}" data-nav="${s}">${l}</a>`)}</nav>
     <div class="header-actions">
       <button class="search-trigger" type="button" data-open-search aria-label="Search (Ctrl+K)">${icon('search')}<span class="label">Search…</span><kbd>Ctrl K</kbd></button>
@@ -89,7 +92,7 @@ function toggleMenu(open) {
 function renderFooter() {
   $('#site-footer').innerHTML = String(html`<div class="container">
     <div class="footer-grid">
-      <div><a class="brand" href="#/">${raw(LOGO)}<span>${SITE.name}</span></a>
+      <div><a class="brand" href="#/">${raw(logo('logo-f'))}<span>${SITE.name}</span></a>
         <p style="margin-top:10px">Free, private CBT exercises explained in plain language and backed by ${research.length} verified research papers. Everything you enter stays in this browser.</p>
         <p class="small faint">An educational self-help resource, not a diagnosis or a substitute for professional care. In an emergency call your local emergency number.</p></div>
       <div><h2 class="foot-h">Areas</h2><ul>${AREAS.map((a) => html`<li><a href="#/area/${a.id}">${a.name}</a></li>`)}</ul></div>
@@ -199,6 +202,7 @@ function registerRoutes() {
   route('/start', startView, { section: 'start' });
   route('/path', pathView, { section: 'path' });
   route('/explore', exploreView, { section: 'explore' });
+  route('/lines', linesView, { section: 'lines' });
   route('/course', courseView, { section: 'course' });
   route('/course/session', courseSessionView, { section: 'course' });
   route('/course/session/:n', courseSessionView, { section: 'course' });
@@ -227,6 +231,7 @@ function registerRoutes() {
     const sec = NAV_FOR[ctx.section] || '';
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     refreshPathBar(ctx);
+    enhance($('#main'));
     if (ads.routeAllowed(ctx.section)) ads.activate($('#main'));
     closePalette();
   });
@@ -237,6 +242,8 @@ async function boot() {
   const bootStart = window.__bootStart ?? 0;
   perf.event('Downloaded & parsed app code', perf.now() - bootStart, `${EXERCISES.length} exercises · ${research.length} papers · ${ASSESSMENTS.length} questionnaires · ${AREAS.length} areas`);
   initInstall();
+  initMotion(); initSelfTalk();
+  setTransition(withTransition);
   renderHeader(); renderFooter(); renderDrawer(); renderLivePanel(); initPathBar();
   const msg = $('#boot-msg');
   if (msg) msg.textContent = 'Opening your private local database…';
@@ -275,7 +282,7 @@ async function boot() {
   }
 }
 
-const LOGO = `<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--primary)"/><path d="M9.5 19.5a6.5 6.5 0 1 1 6.5 6.5" fill="none" stroke="var(--primary-ink)" stroke-width="2.4" stroke-linecap="round"/><path d="M16 26l-2.6-2.4L16 21" fill="none" stroke="var(--primary-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="13" r="2.2" fill="var(--primary-ink)"/></svg>`;
+const logo = (id) => `<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--logo-a)"/><stop offset=".55" stop-color="var(--logo-b)"/><stop offset="1" stop-color="var(--logo-c)"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#${id})"/><path d="M9.5 19.5a6.5 6.5 0 1 1 6.5 6.5" fill="none" stroke="var(--primary-ink)" stroke-width="2.4" stroke-linecap="round"/><path d="M16 26l-2.6-2.4L16 21" fill="none" stroke="var(--primary-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="13" r="2.2" fill="var(--primary-ink)"/></svg>`;
 
 boot().catch((err) => {
   console.error(err);

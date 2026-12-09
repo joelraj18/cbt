@@ -36,7 +36,7 @@ export async function reportsView({ query }) {
       const pipe = root.querySelector('[data-pipe]');
       pipe.innerHTML = String(html`${steps.map((s, i) => html`<li data-step="${i}"><span class="st"></span><span>${s.label} <span class="faint small" data-det></span></span><span class="ms"></span></li>`)}<li data-step="render"><span class="st"></span><span>Drawing charts and writing the report</span><span class="ms"></span></li>`);
       root.querySelector('[data-report]').style.opacity = '0.45';
-      const slow = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const slow = !(document.documentElement.dataset.motion === 'reduced');
       const wall0 = perf.now();
       let compute = 0;
       for (let i = 0; i < steps.length; i++) {

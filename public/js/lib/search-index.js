@@ -6,9 +6,11 @@ import { EXERCISES } from '../data/exercises/index.js';
 import { research } from '../data/research.js';
 import { ASSESSMENTS } from '../data/assessments.js';
 import { CBT_GUIDE, THINKING_TRAPS, GLOSSARY, FAQ } from '../data/learn.js';
+import { TOPICS } from '../data/selftalk.js';
 import { PROGRAMS } from '../data/programs.js';
 import { COURSES } from '../data/courses.js';
 
+const AREA_IDS = new Set(AREAS.map((a) => a.id));
 export const PAGES = [
   { id: 'home', title: 'Home', url: '#/', summary: 'Start here: check in, choose an area and practise evidence-based CBT exercises.' },
   { id: 'today', title: 'Today — your daily CBT', url: '#/today', summary: 'Daily check-in, personalised practice for today, skill of the day, evening reflection, streaks and daily reminders.' },
@@ -24,6 +26,7 @@ export const PAGES = [
   { id: 'reports', title: 'Progress reports', url: '#/reports', summary: 'Charts, trends, reliable change and personalised insights from your data, with research context. Print or export.' },
   { id: 'research', title: 'Research library', url: '#/research', summary: `${research.length} verified research papers behind every exercise, with plain-language summaries.` },
   { id: 'learn', title: 'What is CBT? A plain-language guide', url: '#/learn', summary: 'How thoughts, feelings, body and behaviour are linked, with everyday examples; thinking traps; glossary; FAQ.' },
+  { id: 'lines', title: 'Things to say to yourself — self-talk lines', url: '#/lines', summary: 'Hundreds of short, believable self-talk lines for every topic and moment: getting started, hard moments, setbacks, self-kindness, seeing it differently and keeping going. Save favourites or hear them with your name.' },
   { id: 'help', title: 'Get help now — crisis lines', url: '#/help', summary: 'Crisis lines and emergency numbers, and how to find a CBT therapist.' },
   { id: 'settings', title: 'Settings, backup & privacy', url: '#/settings', summary: 'Theme, text size, encrypted backup, import/export, delete all data, storage usage.' },
   { id: 'privacy', title: 'Privacy policy', url: '#/privacy', summary: 'Your entries never leave your browser. How optional advertising and cookies work.' },
@@ -47,6 +50,8 @@ export function buildIndex() {
   ASSESSMENTS.forEach((s) => e.add({ id: 'as:' + s.id, kind: 'check-in', area: s.area === 'general' ? null : s.area, title: s.title, url: `#/check-in/${s.id}`, tags: [s.name], summary: s.intro, body: s.items.join(' '), boost: 1.2 }));
   CBT_GUIDE.forEach((g) => e.add({ id: 'guide:' + g.id, kind: 'learn', title: g.title, url: `#/learn?s=${g.id}`, summary: g.body[0].replace(/<[^>]+>/g, ''), body: g.body.join(' ').replace(/<[^>]+>/g, ' ') }));
   THINKING_TRAPS.forEach((t) => e.add({ id: 'trap:' + t.id, kind: 'learn', title: `Thinking trap: ${t.name}`, url: '#/learn?s=traps', tags: ['thinking trap', 'cognitive distortion'], summary: t.simple, body: `${t.example} ${t.question}` }));
+  Object.entries(TOPICS).forEach(([id, t]) => e.add({ id: 'lines:' + id, kind: 'page', area: AREA_IDS.has(id) ? id : null, title: `Things to say to yourself: ${t.name.toLowerCase()}`, url: `#/lines${id === 'general' ? '' : `?area=${id}`}`,
+    tags: ['self-talk', 'affirmations', 'coping statements', 'what to say to myself'], summary: Object.values(t.lines)[0][0], body: Object.values(t.lines).flat().join(' ') }));
   GLOSSARY.forEach((g) => e.add({ id: 'gl:' + g.term, kind: 'learn', title: g.term, url: '#/learn?s=glossary', tags: ['glossary'], summary: g.def }));
   PROGRAMS.forEach((p) => e.add({ id: 'prog:' + p.id, kind: 'page', area: p.area, title: `Programme: ${p.name} (${p.days} days)`, url: `#/programs/${p.id}`, summary: p.summary, body: p.plan.map((d) => `${d.title} ${d.lesson} ${d.task}`).join(' '), boost: 1.15 }));
   COURSES.forEach((c) => e.add({ id: 'course:' + c.id, kind: 'page', area: c.area, title: `CBT course: ${c.name} (8 sessions)`, url: '#/course', summary: c.summary, tags: ['therapy', 'course', 'sessions'],

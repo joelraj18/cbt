@@ -4,6 +4,8 @@ import { CBT_GUIDE, MISTAKE_CYCLE, THINKING_TRAPS, GLOSSARY, FAQ, EVIDENCE_POINT
 import { AREAS, LEVELS } from '../data/areas.js';
 import { pageHead, adSlot, levelBadge, shortCite, REF_BY_ID } from '../ui/components.js';
 import { cycleBlock, mountCycles } from '../ui/cycle.js';
+import { cite } from '../ui/components.js';
+import { countLines } from '../lib/selftalk.js';
 
 export async function learnView({ query }) {
   const cycles = [MISTAKE_CYCLE, ...AREAS.map((a) => ({ id: a.id, name: a.short, ...a.cycle }))];
@@ -21,8 +23,12 @@ export async function learnView({ query }) {
       <p class="muted">Open whatever you’re curious about — there’s no need to read it all.</p>
       <div class="stack" style="--gap:12px">
         ${rest.map((g) => fold(g.id, g.title, paras(g)))}
-        ${fold('traps', 'The 12 thinking traps', html`<p class="muted">Everyone falls into these sometimes — especially when stressed or low. Naming them makes them easier to question. <a href="#/exercise/thinking-traps">Take the quiz →</a></p>
+        ${fold('traps', 'The 12 thinking traps', html`<p class="muted">Everyone falls into these sometimes — especially when stressed or low. They even show up in everyday language, and more often when someone is depressed ${cite('bathina2021')}; jumping to the worst case is common to many different problems ${cite('gellatly2016')}. Naming them makes them easier to question. <a href="#/exercise/thinking-traps">Take the quiz →</a></p>
       <div class="grid" style="--min:260px">${THINKING_TRAPS.map((t) => html`<div class="card flat"><h3 style="font-size:1rem">${t.name}</h3><p class="small" style="margin:0 0 6px">${t.simple}</p><p class="small muted" style="margin:0 0 6px"><em>${t.example}</em></p><p class="small" style="margin:0"><strong>Ask yourself:</strong> ${t.question}</p></div>`)}</div>`)}
+        ${fold('selftalk', 'Helpful self-talk (and why big affirmations can backfire)', html`<p>What you say to yourself in a hard moment matters — but it has to be believable. When people with low self-esteem repeated “I’m a lovable person”, they felt <em>worse</em> ${cite('wood2009')}. Balanced lines work better: they admit the difficulty and point to a next step.</p>
+      <div class="compare-lines"><div class="cl-bad"><strong>Instead of</strong><p>“I’m amazing and nothing can stop me.”</p><p>“Everything will be fine.”</p></div><div class="cl-good"><strong>Try</strong><p>“This is hard, and I’ve handled hard things before.”</p><p>“I don’t have to feel ready. I just have to start small.”</p></div></div>
+      <p>Two more tricks with good evidence: short <em>instructions</em> to yourself (“Next: open the file”) improve performance ${cite('hatzigeorgiadis2011')}, and talking to yourself by name (“You can do this, Sam”) helps you step back from stress ${cite('kross2014')}.</p>
+      <p style="margin:0"><a class="btn soft" href="#/lines">${icon('quote')} Browse ${countLines().total} lines to say to yourself</a></p>`)}
         ${fold('evidence', 'The evidence, in brief', html`
       <div class="stack">${EVIDENCE_POINTS.map((p) => html`<div class="card flat"><h3>${p.title}</h3><p class="small">${p.text}</p><p class="small" style="margin:0">${p.refs.map((r, i) => html`${i ? ' · ' : ''}<a href="#/research/${r}">${shortCite(REF_BY_ID[r])}</a>`)}</p></div>`)}</div>
       <h3 style="margin-top:20px">How we grade each exercise</h3><div class="stack" style="--gap:8px">${Object.entries(LEVELS).map(([k, v]) => html`<div class="cluster" style="--gap:10px">${levelBadge(k)}<span class="small muted">${v.desc}</span></div>`)}</div>`)}

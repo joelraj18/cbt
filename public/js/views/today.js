@@ -18,6 +18,9 @@ import { syncPath, pathCard } from '../ui/pathbar.js';
 import { routeOf } from '../lib/paths.js';
 import { SESSION_COUNT } from '../data/courses.js';
 import { pageHead, cite, levelBadge, areaChip, crisisCallout } from '../ui/components.js';
+import { celebrate, celebrateFrom } from '../ui/motion.js';
+import { lineOfDay } from '../lib/selftalk.js';
+import { getSelfTalk, lineCard } from '../ui/selftalk.js';
 
 // Where to land after the page re-renders (e.g. straight to today's practice after checking in).
 let landOn = null;
@@ -61,6 +64,8 @@ export async function todayView() {
   const steps = [['Check in', !!checkin, '#today-checkin'], ['Practise', practisedToday, '#today-practice'], ['Learn a skill', skillSeen, '#today-skill'], ['Reflect', !!reflection, '#today-reflect']];
   const stepsDone = steps.filter((s) => s[1]).length;
   const flagged = recs.some((r) => r.kind === 'help');
+  const st = await getSelfTalk();
+  const todayLine = lineOfDay(now, { mood: checkin?.data?.mood ?? null, anxiety: checkin?.data?.anxiety ?? null, topic: pathProg?.path?.area || '' });
   perf.event('Planned your day', perf.now() - t0, `${recs.length} suggestions · streak ${stats.streak}`);
 
   const body = html`<div class="container">
@@ -114,6 +119,9 @@ export async function todayView() {
           <div class="label" style="margin-top:14px">Today · ${stepsDone} of 4 steps</div>
           <ol class="mini-steps">${steps.map(([l, ok, href], i) => html`<li class="${ok ? 'ok' : ''}"><a href="${href}" data-jump="${href}">${ok ? '✓' : i + 1} ${l}</a></li>`)}</ol>
         </section>
+        ${todayLine ? html`<section class="today-line" aria-labelledby="h-todayline"><h2 class="h4" id="h-todayline">${icon('quote')} A line for today</h2>
+          <ul class="line-grid" style="margin-top:8px">${lineCard(todayLine, st, { meta: false })}</ul>
+          <a class="arrow-link small" href="#/lines"><span>More things to say to yourself</span>${icon('arrow')}</a></section>` : ''}
         ${cp && pathProg?.path.kind !== 'course' ? courseCard(cp) : ''}
         ${prog && pathProg?.path.kind !== 'program' ? programCard(prog) : ''}
         <details class="card flat fold" data-fold="reminders"><summary><h2 class="h4" id="h-stay">${icon('calendar')} Reminders</h2></summary>
@@ -139,6 +147,7 @@ export async function todayView() {
   </div>`;
 
   const mount = (root) => {
+    if (stepsDone === 4 && pref.get('cheered') !== dayKey(now)) { pref.set('cheered', dayKey(now)); setTimeout(() => celebrate({ count: 170 }), 250); }
     if (landOn) {
       const target = root.querySelector(landOn);
       landOn = null;
@@ -163,6 +172,7 @@ export async function todayView() {
         const data = { mood: Number(v('#ci-mood')), anxiety: Number(v('#ci-anx')), energy: Number(v('#ci-energy')), sleep: v('#ci-sleep') === '' ? null : Number(v('#ci-sleep')), focus: focus.value, intention: v('#ci-int').trim(), source: 'today' };
         await store.add({ kind: 'mood', type: 'mood', data, metrics: { mood: data.mood, anxiety: data.anxiety, energy: data.energy, sleep: data.sleep } });
         toast('Checked in. Today’s suggestions are updated.');
+        celebrateFrom(form.querySelector('button[type="submit"]'), { count: 50 });
         landOn = '#today-practice';
         go('/today', {}, { replace: true, keepScroll: true });
       }),
@@ -172,6 +182,7 @@ export async function todayView() {
         const data = { rating: Number(form.querySelector('#rf-rate').value), win: v('#rf-win'), helped: v('#rf-help'), tomorrow: v('#rf-tom'), note: v('#rf-note') };
         await store.add({ kind: 'daily', type: 'reflection', data, metrics: { rating: data.rating } });
         toast('Reflection saved. See you tomorrow!');
+        celebrateFrom(form.querySelector('button[type="submit"]'), { count: 50 });
         go('/today', {}, { replace: true });
       }),
       on(root, 'click', '[data-skill]', (e, b) => { pref.set('skill-seen', dayKey(new Date())); b.disabled = true; b.classList.remove('primary'); b.innerHTML = String(html`${icon('check')} Learned today`); perf.event('Skill of the day learned'); go('/today', {}, { replace: true, keepScroll: true }); }),
@@ -197,6 +208,7 @@ export async function todayView() {
         if (!pr || pr.finished) return;
         await store.kvSet('program', { ...st, early: false, done: { ...(st.done || {}), [pr.index]: new Date().toISOString() } });
         toast(`Day ${pr.index + 1} done.`);
+        celebrate({ count: 80 });
         go('/today', {}, { replace: true });
       }),
     ];

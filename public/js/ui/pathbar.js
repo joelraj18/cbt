@@ -5,6 +5,7 @@ import { html, on, toast, pref } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { store } from '../core/store.js';
 import { pathProgress, autoAdvance, markLevelDone, levelForRoute } from '../lib/paths.js';
+import { celebrate, celebrateFrom } from './motion.js';
 
 let el = null;
 let lastCtx = null;
@@ -31,6 +32,7 @@ export async function syncPath({ announce = true } = {}) {
       const prog = pathProgress(cur, store.all(), now, ext);
       const last = adv.newlyDone.at(-1);
       toast(prog.finished ? `Level ${last + 1} complete — you finished “${prog.path.title}”.` : `Level ${last + 1} complete. Next: level ${prog.current + 1} · ${prog.level.title}`);
+      celebrate(prog.finished ? { count: 160 } : { count: 70 });
     }
   }
   return pathProgress(cur, store.all(), now, ext);
@@ -48,6 +50,7 @@ export function initPathBar() {
     await store.kvSet('path', markLevelDone(state, Number(b.dataset.pathDone)));
     const prog = await syncPath({ announce: false });
     toast(prog?.finished ? 'Path complete — well done.' : `Level ${Number(b.dataset.pathDone) + 1} done. Next: level ${prog.current + 1} · ${prog.level.title}`);
+    if (prog?.finished) celebrate({ count: 160 }); else celebrateFrom(b, { count: 60 });
     refreshPathBar(lastCtx);
   });
   on(el, 'click', '[data-path-toggle]', () => { pref.set('pathbar-collapsed', pref.get('pathbar-collapsed') === '1' ? '0' : '1'); refreshPathBar(lastCtx); });

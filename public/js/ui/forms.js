@@ -59,7 +59,7 @@ function fieldHTML(f, data, uidp, trackers) {
     case 'chips': {
       const sel = new Set(v || []);
       const all = [...opts(f), ...[...sel].filter((s) => !opts(f).some((o) => o.value === s)).map((s) => ({ value: s, label: s }))];
-      return wrap(html`<div class="options" role="group" aria-label="${f.label}">${all.map((o) => html`<button type="button" class="chip" data-chip="${f.id}" data-value="${o.value}" aria-pressed="${sel.has(o.value)}" ${o.help ? raw(`title="${esc(o.help)}"`) : ''}>${o.label}</button>`)}</div>
+      return wrap(html`<div class="options" role="group" aria-label="${f.label}">${all.map((o) => html`<button type="button" class="chip" data-chip="${f.id}" data-value="${o.value}" aria-pressed="${String(sel.has(o.value))}" ${o.help ? raw(`title="${esc(o.help)}"`) : ''}>${o.label}</button>`)}</div>
         ${f.allowCustom ? html`<div class="cluster" style="margin-top:8px"><input type="text" data-custom="${f.id}" placeholder="${f.customPlaceholder || 'Add your own…'}" style="max-width:280px"><button type="button" class="btn small" data-add-custom="${f.id}">Add</button></div>` : ''}`);
     }
     case 'checklist': {
@@ -70,7 +70,7 @@ function fieldHTML(f, data, uidp, trackers) {
       const list = v || [];
       const names = new Set(list.map((e) => e.name));
       const choices = f.options || EMOTIONS;
-      return wrap(html`<div class="options">${choices.map((n) => html`<button type="button" class="chip" data-emo-toggle="${f.id}" data-value="${n}" aria-pressed="${names.has(n)}">${n}</button>`)}</div>
+      return wrap(html`<div class="options">${choices.map((n) => html`<button type="button" class="chip" data-emo-toggle="${f.id}" data-value="${n}" aria-pressed="${String(names.has(n))}">${n}</button>`)}</div>
         <div style="margin-top:12px">${list.map((e) => html`<div class="emotion-row"><strong>${e.name}</strong><input type="range" min="0" max="100" step="5" value="${e.v ?? 50}" data-emo="${f.id}" data-name="${e.name}" aria-label="${e.name} intensity"><output>${e.v ?? 50}</output></div>`)}</div>
         ${list.length ? html`<p class="help" style="margin-top:6px">Rate how strong each feeling is (0 = not at all, 100 = the most intense ever).</p>` : ''}`);
     }

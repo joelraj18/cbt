@@ -1,6 +1,10 @@
 // "My path": the levels of your current path, or a calm place to choose one.
 import { html, raw, on, toast, confirmDialog } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { celebrate } from '../ui/motion.js';
+import { sectionLines, linesFor, pickSeeded, daySeed } from '../lib/selftalk.js';
+import { getSelfTalk, sayThisCard } from '../ui/selftalk.js';
+import { TOPICS } from '../data/selftalk.js';
 import { store } from '../core/store.js';
 import { perf } from '../core/perf.js';
 import { go } from '../core/router.js';
@@ -70,7 +74,7 @@ export async function pathView({ query = {} } = {}) {
   const prog = await syncPath({ announce: false });
   const mountChooser = (root) => on(root, 'click', '[data-start-path]', async (e, b) => {
     const spec = specFor(b.dataset.kind, b.dataset.area);
-    if (await startPath(spec)) { toast('Your path is ready.'); go('/path', { started: '1' }); }
+    if (await startPath(spec)) { toast('Your path is ready.'); celebrate({ count: 120 }); go('/path', { started: '1' }); }
   });
   if (!prog || query.choose) return { title: 'Choose your path', body: chooser(query.area), mount: mountChooser };
 
@@ -83,6 +87,9 @@ export async function pathView({ query = {} } = {}) {
     if (p.kind === 'program') return area === 'wellbeing' ? [specFor('quick', 'wellbeing')] : [specFor('course', area)];
     return [specFor('quick', 'wellbeing')];
   })() : [];
+  const talk = await getSelfTalk();
+  const topic = TOPICS[p.area] ? p.area : 'general';
+  const roadLines = [...sectionLines('path', 1), ...pickSeeded(linesFor({ topic, moment: 'start' }), daySeed() + 11, 1), ...pickSeeded(linesFor({ topic, moment: 'onward' }), daySeed() + 29, 1)];
   const body = html`<div class="container narrow-wide" style="--area:${AREA_BY_ID[p.area] ? areaColor(p.area) : 'var(--primary)'}">
     ${pageHead({ crumbs: [{ label: 'My path' }], title: p.title, lede: p.summary })}
     ${query.started ? html`<div class="callout good" style="margin-bottom:18px"><div class="callout-title">${icon('check')} Your path is ready</div><p style="margin:0">You’ll see it at the top of every page, with the next level one tap away. Go at your own pace — there’s no rush.</p></div>` : ''}
@@ -101,6 +108,7 @@ export async function pathView({ query = {} } = {}) {
             <div class="cluster"><a class="btn primary" href="${l.href}">${icon('play')} ${prog.completed ? 'Continue with' : 'Start'} level ${i + 1}</a>${l.check?.manual ? html`<button class="btn" data-level-done="${i}">${icon('check')} I’ve done this</button>` : html`<span class="small faint">Finishes automatically when you save it.</span>`}</div>` : html`<p class="small muted" style="margin:2px 0 0">${l.why}</p>`}
         </div></li>`;
     })}</ol>
+    ${sayThisCard(roadLines, talk, { title: 'Lines for the road', href: `#/lines?area=${topic === 'general' ? '' : topic}`, cls: 'path-lines' })}
     <div class="cluster section" style="justify-content:space-between">
       <div class="cluster"><a class="btn" href="#/start">${icon('refresh')} Find a different path</a><a class="btn ghost" href="#/path?choose=1&area=${p.area}">Browse paths</a></div>
       <button class="btn ghost small" data-stop-path>Stop this path</button></div>
