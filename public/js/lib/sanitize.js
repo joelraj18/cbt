@@ -7,7 +7,7 @@ import { ASSESSMENT_BY_ID } from '../data/assessments.js';
 import { COURSE_BY_ID } from '../data/courses.js';
 
 const KINDS = new Set(['exercise', 'assessment', 'mood', 'session', 'daily', 'course']);
-const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history|path|path-history|selftalk)$/;
+const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history|path|path-history|selftalk|chat-settings)$/;
 const PATH_KINDS = new Set(['gentle', 'quick', 'course', 'program']);
 const isISO = (v) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
 
@@ -27,7 +27,13 @@ function cleanSelfTalk(v) {
   const name = typeof o.name === 'string' ? o.name.replace(/[<>{}[\]\\/"“”]/g, '').trim().slice(0, 30) : '';
   return { favs: [...new Set(favs)], name, useName: o.useName === true };
 }
-const KV_CLEAN = { path: (v) => cleanPath(v), selftalk: cleanSelfTalk };
+/** Companion settings: whether the on-device AI was on and which size was chosen. */
+const CHAT_MODELS = new Set(['small', 'balanced', 'best']);
+function cleanChatSettings(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  return { ai: o.ai === true, choice: CHAT_MODELS.has(o.choice) ? o.choice : 'balanced' };
+}
+const KV_CLEAN = { path: (v) => cleanPath(v), selftalk: cleanSelfTalk, 'chat-settings': cleanChatSettings };
 const MAX_STRING = 20000, MAX_ARRAY = 500, MAX_KEYS = 200, MAX_DEPTH = 6;
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 

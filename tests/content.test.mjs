@@ -77,7 +77,7 @@ test('research library: every reference is complete and verified', () => {
 
 test('every reference in the library is actually used somewhere', () => {
   const cited = new Set([...EXERCISES.flatMap((e) => e.refs), ...AREAS.flatMap((a) => [...a.facts, ...a.myths].map((f) => f.ref).concat(a.definitionRef || [])), ...ASSESSMENTS.flatMap((s) => s.refs), ...EVIDENCE_POINTS.flatMap((p) => p.refs), 'stanley2012', 'stanley2018',
-    ...COURSE_REFS, ...['../public/js/lib/therapy.js', '../public/js/views/course.js', '../public/js/views/standards.js', '../public/js/views/pages.js', '../public/js/data/pathfinder.js', '../public/js/lib/paths.js', '../public/js/views/lines.js', '../public/js/views/learn.js', '../public/js/views/traps.js'].flatMap(citedIn)]);
+    ...COURSE_REFS, ...['../public/js/lib/therapy.js', '../public/js/views/course.js', '../public/js/views/standards.js', '../public/js/views/pages.js', '../public/js/data/pathfinder.js', '../public/js/lib/paths.js', '../public/js/views/lines.js', '../public/js/views/learn.js', '../public/js/views/traps.js', '../public/js/views/chat.js'].flatMap(citedIn)]);
   const unused = research.filter((r) => !cited.has(r.id)).map((r) => r.id);
   assert.deepEqual(unused, []);
 });

@@ -20,6 +20,11 @@ export async function privacyView() {
           <li>Search runs inside your browser; your search words are not sent anywhere.</li>
           <li>You can export (optionally encrypted) backups and delete everything at any time in <a href="#/settings">Settings</a>.</li>
           <li>Anyone with access to this browser profile could open the site and see your entries. Use a device lock, and delete your data if you share a device.</li></ul></div>
+        <div class="card flat"><h2 style="font-size:1.2rem">The CBT companion (chat)</h2><ul>
+          <li>Guide mode runs entirely in your browser. Your messages are kept on this device so you can carry on later, are not included in backups, and are cleared with “New chat”.</li>
+          <li>PDFs you add to your CBT library are read on this device with pdf.js. The file and its text never leave your device.</li>
+          <li>If you switch on the optional on-device AI, your browser downloads an open language model once — from Hugging Face (huggingface.co) and MLC’s model library on GitHub (raw.githubusercontent.com) — and keeps it in its cache. Those services see an ordinary download request (such as your IP address), but never your messages: the model runs on your device, and nothing you type is sent to them or to us.</li>
+          <li>You can delete the downloaded model in the companion, or with “Delete everything” in <a href="#/settings">Settings</a>.</li></ul></div>
         <div class="card flat"><h2 style="font-size:1.2rem">Technical data</h2><ul>
           <li>The site is static and hosted on Cloudflare Pages. Like any web host, Cloudflare processes standard request data (such as IP address) to deliver pages and protect against abuse.</li>
           <li>A service worker stores a copy of the site’s files so it works offline.</li>

@@ -9,6 +9,7 @@ import { ads } from '../lib/ads.js';
 import { ADS, SITE } from '../config.js';
 import { pageHead } from '../ui/components.js';
 import { motionPref, setMotionPref, celebrateFrom } from '../ui/motion.js';
+import { removeAllModels } from '../lib/llm.js';
 
 export async function settingsView() {
   const est = await store.estimate();
@@ -81,9 +82,10 @@ export async function settingsView() {
       on(root, 'click', '[data-ads]', (e, b) => { ads.setConsent(b.dataset.ads); toast(b.dataset.ads === 'granted' ? 'Ads allowed on content pages.' : 'Ads turned off.'); }),
       on(root, 'click', '[data-clear-drafts]', () => { try { Object.keys(localStorage).filter((k) => k.startsWith('cbt:draft:')).forEach((k) => localStorage.removeItem(k)); toast('Drafts cleared.'); } catch { toast('Could not access drafts.'); } }),
       on(root, 'click', '[data-wipe]', async () => {
-        const typed = await promptDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, check-ins, mood logs, plans, habits, ladders and your safety plan from this device. Type DELETE to confirm.', label: 'Type DELETE', confirm: 'Delete everything' });
+        const typed = await promptDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, check-ins, mood logs, plans, habits, ladders, your safety plan, your chat and CBT library, and any downloaded AI model from this device. Type DELETE to confirm.', label: 'Type DELETE', confirm: 'Delete everything' });
         if (typed !== 'DELETE') { if (typed != null) toast('Not deleted — you must type DELETE.'); return; }
         await store.clearAll();
+        await removeAllModels();
         try { Object.keys(localStorage).filter((k) => k.startsWith('cbt:') && !['cbt:theme', 'cbt:text'].includes(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
         toast('All data deleted from this device.');
         location.hash = '#/';

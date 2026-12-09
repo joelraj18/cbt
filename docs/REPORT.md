@@ -6,7 +6,7 @@
 
 ## 1. Summary
 
-CBT Toolkit is a free, private web app with **59 interactive CBT exercises** across seven areas — depression, anxiety, productivity, self-discipline, time management, sexual desire & intimacy, and impulsiveness. It includes **7 eight-session CBT courses** structured the way psychologists deliver CBT, **9 questionnaires**, a **progress-report engine**, a **daily practice hub (Today)** with **8 guided programmes**, and a **research library of 205 references**. All 182 references with a DOI were verified against Crossref's DOI registry, and the key numbers in 167 were checked against their PubMed (139) or OpenAlex (28) abstracts.
+CBT Toolkit is a free, private web app with **59 interactive CBT exercises** across seven areas — depression, anxiety, productivity, self-discipline, time management, sexual desire & intimacy, and impulsiveness. It includes **7 eight-session CBT courses** structured the way psychologists deliver CBT, **9 questionnaires**, a **progress-report engine**, a **daily practice hub (Today)** with **8 guided programmes**, a **thinking-traps** page with 168 everyday examples, **772 self-talk lines**, a private **CBT companion** chat with optional on-device AI, and a **research library of 221 references**. All 198 references with a DOI were verified against Crossref's DOI registry, and the key numbers in 182 were checked against their PubMed (152) or OpenAlex (30) abstracts.
 
 The guiding principle is to **explain things simply and show the science openly**. Every area and exercise starts with a plain-language explanation and an everyday example. Every claim links to its source, and every operation the app performs is timed and shown to the user.
 
@@ -15,15 +15,17 @@ The guiding principle is to **explain things simply and show the science openly*
 | CBT courses | 7 × 8 weekly sessions. Each has an assessment with stepped-care triage, a CBT map and goals, 5 evidence-based skill sessions and a staying-well plan, plus not-on-track alerts and a printable clinician summary. |
 | Exercises | 59 (12 rated A · 37 B · 9 C · 1 D) |
 | Questionnaires | PHQ-9, GAD-7, WHO-5 (validated, verbatim), plus an original life impact check and 5 original area check-ins |
-| References | 212: meta-analyses, reviews and guidelines; randomised trials; and other studies, books and measures |
-| Verification | 189 DOIs resolved via Crossref · abstracts for 174 retrieved to check key numbers (144 PubMed, 30 OpenAlex) |
+| References | 221: meta-analyses, reviews and guidelines; randomised trials; and other studies, books and measures |
+| Verification | 198 DOIs resolved via Crossref · abstracts for 182 retrieved to check key numbers (152 PubMed, 30 OpenAlex) |
+| CBT companion | A private chat (`#/chat`). **Guide mode** needs no download. It guides a thought record (saved as a real record), the worry tree, small steps, self-compassion and breathing; names thinking traps; and answers questions from 131 passages of the site's guide, showing the source. The **optional on-device AI** is an open model (Qwen, 0.3–2.3 GB) run in the browser by WebLLM on WebGPU. The **CBT library** links to free workbooks from respected publishers; people add a PDF, which is read on the device. Crisis words always get crisis help first. |
+| Thinking traps and self-talk | 14 traps × 12 everyday examples with balanced replies, questions, a private thought checker and practice · 772 self-talk lines for every topic, moment, exercise, page and trap |
 | Find my path | 4–10 adaptive questions (PHQ-2, GAD-2, a safety question, impact, time, preferences) or your own words read on the device. It recommends one of four path kinds: a gentle start, a quick start, an 8-session course or a programme. Levels follow you on every page and tick themselves off. |
-| Design | Calm redesign: a 5-item menu, one primary action per screen, progressive disclosure. The home page is 50% shorter on phones (55 → 17 controls), topic pages 47% shorter and Learn 65% shorter. See [`UI-AUDIT.md`](UI-AUDIT.md). |
+| Design | Calm redesign: a 5-item menu, one primary action per screen, progressive disclosure. The home page is 50% shorter on phones (55 → 17 controls), topic pages 47% shorter and Learn 65% shorter. Round 2 added a colourful palette and gentle motion (reveals, flip cards, celebrations, view transitions), with Auto / Lively / Calm motion settings. See [`UI-AUDIT.md`](UI-AUDIT.md). |
 | Daily practice | Today hub (check-in → personalised practice → skill of the day → reflection), streaks and weekly goal, 8 programmes (126 programme days), calendar reminders, installable app |
 | App start-up | ≈ 140 ms to interactive (local, headless Chromium) |
 | Search | 349 documents · 3,301 terms indexed in ≈ 48 ms · ≈ 6.5 ms per query |
-| Tests | 79/79 unit tests · 303/303 route renders with 0 JS errors · 50/50 end-to-end checks (including a full Find-my-path journey) · 0 axe-core violations on 60 Find-my-path screens and path states · full 8-session course walk-throughs for 5 courses (25/25 each) · 0 axe-core violations, including every step of every session · no sideways scrolling at 320 px |
-| Privacy | 0 bytes of user data sent anywhere; IndexedDB + optional AES-256-GCM encrypted backups |
+| Tests | 112/112 unit tests · 67/67 end-to-end checks (including a full Find-my-path journey, a companion thought record, and AI mode with a stand-in engine) · 0 axe-core violations on 29 key routes in light and dark (and on 60 Find-my-path screens and every course-session step in earlier rounds) · 248 page renders with no sideways scrolling at 320 px and 375 px · full 8-session course walk-throughs for 5 courses (25/25 each) |
+| Privacy | 0 bytes of user data sent anywhere; IndexedDB + optional AES-256-GCM encrypted backups. The only optional download is the AI model, which the visitor's browser fetches from Hugging Face. |
 
 ---
 
@@ -105,15 +107,22 @@ Cross-cutting evidence that shaped the design:
 
   Sessions run in the shared form engine with autosaved drafts. Questionnaire answers become ordinary check-in records, so reports and history include them.
 - **Daily coach.** `lib/coach.js` holds pure, unit-tested functions. They compute streaks and the weekly goal, today's steps, and programme progress. Pacing is one programme day per calendar day, and days tick themselves off when the matching exercise or check-in is saved. They also rank suggestions from today's check-in, the weekly plan, the programme, measurement due dates and the time of day. Every suggestion carries a reason and a citation. Safety comes first: a recently endorsed PHQ-9 item 9 puts "Talk to someone today" at the top.
+- **CBT companion.** Four small modules:
+  - `lib/chat.js`: a pure, unit-tested guide engine (intents, guided flows, crisis-first checks) that returns typed message parts for the view to render.
+  - `lib/knowledge.js`: passage retrieval over the site's guide and the person's PDFs, using one shared BM25 index.
+  - `lib/llm.js`: WebLLM in a module worker, with prompt building, note citations and cache management.
+  - `lib/pdf.js`: pdf.js text extraction with `isEvalSupported: false`.
+
+  The AI only answers open conversation. Safety checks, guided exercises and buttons stay rule-based. WebLLM 0.2.89 and pdf.js 6.5.438 are vendored unmodified in `public/vendor/` (Apache-2.0). They are loaded only on use and kept out of the precache.
 - **Offline/PWA.** A service worker precaches every app file with a content-hash version. The app opens on Today, with shortcuts to Today, mood log, toolbox and help. Navigations are network-first and assets stale-while-revalidate. The app has a manifest, icons and shortcuts.
-- **Security.** No inline scripts, and all interpolations are escaped by the safe `html` tagged template, including computed exercise outputs. Imported backups are validated and sanitised: known kinds only, schema-typed fields, no prototype keys, capped depth. The CSP is strict (`script-src 'self'`) unless AdSense is configured. Cloudflare `_headers` add nosniff, referrer and permissions policies, frame protection and COOP.
+- **Security.** No inline scripts, and all interpolations are escaped by the safe `html` tagged template, including computed exercise outputs. Imported backups are validated and sanitised: known kinds only, schema-typed fields, no prototype keys, capped depth. The CSP is strict (`script-src 'self' 'wasm-unsafe-eval'`, so WebAssembly can compile for the optional AI while JavaScript `eval` stays blocked; `connect-src` adds only the model hosts) unless AdSense is configured. Chat history and the PDF library are left out of backups, and imported companion settings are validated. Cloudflare `_headers` add nosniff, referrer and permissions policies, frame protection and COOP.
 
 ---
 
 ## 6. Google AdSense design
 
 - Slots are reserved at a fixed height (no layout shift) on home, area, research, learn and search pages only.
-- Ad-free routes include Today, programmes, help/crisis, exercises, toolbox, check-ins, journal, mood, plan, reports, settings and privacy.
+- Ad-free routes include Today, programmes, help/crisis, exercises, toolbox, check-ins, journal, mood, plan, reports, settings, privacy and the CBT companion chat.
 - No script loads until a publisher ID is configured **and** the visitor consents. Consent is stored locally and can be changed in Settings. Google's certified CMP (Privacy & messaging) should be enabled for EEA/UK/CH.
 - SPA-safe activation pushes each `<ins class="adsbygoogle">` exactly once per page view.
 - `scripts/build.mjs` switches `_headers` to an AdSense-compatible CSP when `ADS.client` is set. Google's reference policy needs per-request nonces, which static hosting cannot provide.
@@ -122,6 +131,8 @@ Cross-cutting evidence that shaped the design:
 ---
 
 ## 7. Quality assurance
+
+*The table below is from the first release. The latest results are 112/112 unit tests, 67/67 end-to-end checks, 0 axe violations on 29 routes in light and dark, and 0 overflow across 248 phone-width renders. The UI rounds' results are in [`UI-AUDIT.md`](UI-AUDIT.md).*
 
 | Check | Result |
 |---|---|
@@ -145,6 +156,7 @@ The later audit (accessibility, security, mobile, links, bugs and daily-use UX) 
 
 ## 8. Limitations and next steps
 
+- **The companion's AI can be wrong.** Small on-device models are less capable than large cloud ones. Replies are labelled, safety stays rule-based, and the system prompt forbids medical advice, but no prompt guarantees behaviour. The test machine has no graphics chip. A real model downloaded, loaded and was recognised as downloaded, but Chromium's software GPU crashed before producing a reply, in three runs. The conversation itself was tested with a stand-in engine. Reply speed and quality still need to be checked on real devices.
 - **Not a clinical service.** Content is educational. A licensed psychologist should review it (using `docs/CLINICAL-REVIEW.md`) before the site is promoted as a clinical tool.
 - **The courses themselves are untested.** Each course combines methods with trial evidence, but the courses have not been evaluated in their own trial. Self-guided CBT works better with human support (Gellatly et al., 2007; Karyotaki et al., 2021), so the course recommends a supporter at moderate or higher scores.
 - **Area check-ins are original and unvalidated** for productivity, self-discipline, time management, desire and impulsiveness. Validated scales such as the Pure Procrastination Scale, Brief Self-Control Scale, BIS-11 and FSFI may require licences or permission.

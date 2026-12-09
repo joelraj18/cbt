@@ -1,4 +1,4 @@
-# UI audit and calm redesign
+# UI audits: calm redesign (round 1) and colourful re-audit (round 2)
 
 *December 2026*
 
@@ -85,28 +85,73 @@ Support alongside is suggested when the PHQ-2 or GAD-2 is 5 or more, or the impa
 
 **Levels complete themselves.** Saving the exercise, check-in or mood log a level asks for ticks it off. A toast celebrates it, and the next level appears in the path bar. Reading levels have a "Done — next level" button. Course and programme paths follow their own progress.
 
-## Why there is no chatbot or large language model
+## The CBT companion: answering the case against a chatbot
 
-The brief suggested "some local LLM" to ask questions. A model would add cost and risk without making the paths better, so the conversation is built from validated questions plus on-device word matching:
+The first round had no chatbot, for four reasons: safety, privacy, devices and transparency. The next brief asked for a chatbot "with a local LLM and renowned CBT PDFs in it", so the companion (`#/chat`) was designed to meet each of those concerns rather than set them aside.
 
-1. **Safety.** Generative models can give wrong or unsafe advice, and people in crisis are exactly who this app must not fail. Crisis handling here is deterministic, tested, and the same every time.
-2. **Privacy.** A capable on-device model is a download of roughly 1–4 GB, and anything smaller usually means sending your words to a server. This approach sends nothing and stores none of your words.
-3. **Works for everyone.** Browser-based models need WebGPU and a fairly new device, which would leave out people on older or low-end phones.
-4. **Transparency.** Every recommendation shows its reasons and the studies behind them. Free text shows the words it noticed, and the user can correct the topics.
+| Concern | How the companion handles it |
+|---|---|
+| **Safety.** Generative models can give wrong or unsafe advice. | Every message is checked for crisis words first, in code, before anything else. That includes messages halfway through an exercise or with the AI switched on, and the check is unit-tested. The guided exercises (thought record, worry tree, small steps, self-compassion, breathing) and all buttons are always rule-based. The AI only handles open conversation, with a short system prompt (kind, not a therapist, no medical advice, crisis instruction), and every reply is labelled as AI. |
+| **Privacy.** A capable model is a large download, and anything smaller usually means sending words to a server. | Nothing is sent anywhere. Guide mode needs no download. The AI is opt-in and runs inside the browser (WebLLM on WebGPU). The model downloads once from Hugging Face, which sees an ordinary file request, never a message. Conversations stay on the device, are left out of backups and are cleared with *New chat*. PDFs are read on the device. |
+| **Devices.** Browser models need WebGPU and a newer device. | Guide mode works on every device. The AI panel checks for WebGPU and explains plainly when it is missing. It offers three sizes (0.3, 1 and 2.3 GB downloads) and falls back to 32-bit shaders where 16-bit ones are not supported. |
+| **Transparency.** | Guide answers come from the site's own guide or the person's library, and always show the source: a link, or the PDF name and page. The AI is given numbered notes, and the notes it uses are listed under its reply. |
 
-An optional on-device model could be added later as an enhancement. It would rephrase questions or ask a follow-up, behind the same deterministic safety layer, and the app would work fully without it.
+**"Renowned CBT PDFs".** Copying workbooks into the site would breach their copyright. Instead, the library panel links to free workbooks from respected publishers: the Centre for Clinical Interventions (8 named workbooks), NHS inform (4 guides), CNTW, Every Mind Matters, Get Self Help, Living Life to the Full and Anxiety Canada. People download a PDF from the publisher and add it to their own library, where pdf.js reads the text on the device. The companion can then answer from it and cite the page.
+
+**What the companion can do in guide mode:**
+- **Thought record.** Situation, thought, feelings with ratings, evidence for and against, a balanced thought with an example from the matching thinking trap, then a re-rating. It ends with a summary card that saves a real thought record, so it shows up in progress reports.
+- **Worry tree.** Can I do something about this? It either makes a plan or suggests letting the worry go, with worry time.
+- **Small steps** (behavioural activation), matched to energy level.
+- **Self-compassion.** What would you say to a friend?
+- **Spotting thinking traps.** It names the trap in what someone writes and shows an everyday example card that flips to a kinder reply.
+- **Lines to say to yourself**, including lines for any named trap.
+- **A breathing pacer.**
+- **Answers to questions** from 131 passages of the site's guide, plus the person's library.
+
+## Round 2 re-audit: colour, motion, self-talk, thinking traps and the companion
+
+The second brief asked for animation and movement that "make the website look cool", for everything to be colourful and happy, for a chatbot, for many self-talk lines for every topic and section, and for many cognitive-distortion examples. It also asked for the UI to be audited again.
+
+**What was added:**
+- **A colourful motion layer.**
+  - Bright, happy colour tokens that pass AA in light and dark.
+  - Gradient buttons and animated hero art.
+  - Scroll reveals, flip cards, confetti for milestones and smooth view transitions.
+  - *Settings → Motion* offers Auto, Lively or Calm, and `prefers-reduced-motion` always wins.
+- **772 self-talk lines** (`#/lines`), on every topic, exercise and page.
+- **14 thinking traps with 168 examples** (`#/traps`).
+- **The CBT companion** (`#/chat`), opened from any page by a floating *Talk it through* button.
+
+**Findings and fixes in this round:**
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 1 | Toggle chips rendered `aria-pressed=""`, because the HTML helper drops boolean values. Screen readers announced no state. | High | All state attributes now render `"true"` or `"false"`, and a test guards this. |
+| 2 | Leaving the Progress page while a report was being generated threw `Cannot set properties of null`. | Medium | Each report run checks that it is still current and that the page is still open before writing. |
+| 3 | First automated pass: 322 contrast failures on 14 pages. | — | All were text measured mid-animation (for example, a chip at 1.67:1 while fading in). With reduced motion, and again with full motion after animations settle, there are **0**. Static colours all pass. |
+| 4 | The floating chat button sat outside any landmark (axe `region`, on every page). | Moderate | It now sits in its own small `aside` landmark labelled "CBT companion". |
+| 5 | The chat box grew to three lines on small phones, because Chrome counts the placeholder in `scrollHeight`. The safety note also wrapped badly at 320 px. | Low | An empty box resets to one line, the placeholder is shorter, and the note flows as normal text. |
+| 6 | `store.count()` could run before the database opened, logging a warning on start-up. | Low | It returns 0 until the store is ready. |
+| 7 | The thought-trap detector put "I'll never get this job" under over-generalising rather than fortune telling, and read "so I must be stupid" as a should-statement. | Medium | Traps are ranked by how much of the thought matches, and "should" patterns need a subject. Both cases are unit-tested. |
+| 8 | The "already downloaded" check looked for `ndarray-cache.json`, but WebLLM 0.2.89 renamed it `tensor-cache.json`. A downloaded model always looked missing: the panel offered the 1 GB download again, and the AI never restarted on its own. | High | The check reads the manifest and confirms every weight shard is stored, the same test WebLLM uses. It also tells a finished download from one that stopped part-way. It was checked against WebLLM's own answer on a real download, and tests now fail if WebLLM renames the file again. |
+| 9 | A download that stopped part-way looked like a finished one, so the AI would restart it on the next visit without asking. Deleting a model also left its manifest behind. | Medium | A part-way download offers *Finish the download and switch on* and never resumes by itself (on mobile data, say). *Delete download* removes everything stored for that model, plus its compiled library, with no network request. Other models are untouched. |
+| 10 | If the graphics chip failed mid-reply, the AI stayed switched on in settings, so a device that keeps failing would restart it on every visit. | Medium | A failure now switches the AI off, and the guide answers instead. The message says memory may be the cause and suggests the smaller size. |
+| 11 | The "recommended" badge stretched across the whole model card. | Low | It sits beside the model name. |
 
 ## Accessibility and quality results
 
+Latest results, from the round 2 re-audit:
+
 | Check | Result |
 |---|---|
-| axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 43 key routes in light and dark, and on 60 Find-my-path screens and path states |
-| Horizontal overflow | **0** across 231 routes at 320 px and at 375 px |
-| Smoke test | 303 routes, 0 errors |
-| Unit tests | 79 pass (13 new for paths, 1 new for backups) |
-| End-to-end flows | 50 of 50 pass, including the full path journey (questions → accept → level 1 page → done → check-in completes level 2) |
-| Offline | Find my path, paths, Explore and the display font all work offline (84 files precached) |
-| Motion | All entrance animations are switched off under `prefers-reduced-motion` |
+| axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 29 key routes in light and dark, including `#/chat`, `#/traps` and `#/lines`. Also 0 on 9 routes with full motion after animations settle, and 0 on the companion's AI mode (starting up, a reply with its sources open, and after a GPU failure) with a stand-in engine. |
+| Horizontal overflow | **0** across 248 page renders: every page, area, exercise, check-in, trap and programme, at 320 px (light) and 375 px (dark). |
+| Internal links | 0 broken |
+| Unit tests | **112 pass**, including 16 for the companion: crisis first even mid-exercise, the full thought record and its saved data, the worry tree, small steps, self-kindness, trap replies, retrieval from the guide and from a PDF, AI prompt building, routing, the AI download check and delete, and backups. |
+| End-to-end flows | **67 of 67** pass. They include the thinking traps page and checker, self-talk lines, and a full companion thought record that saves a real record, shows crisis help and answers a question with its source. They also cover AI mode with a stand-in engine in place of WebLLM: progress, a streamed reply with formatting, note numbers and sources, crisis words kept from the model, *Stop*, a graphics-chip failure falling back to the guide, and the AI staying off afterwards. |
+| Companion in a real browser | Guide mode, saving, the breathing pacer, flip cards, adding a PDF and answering from it, crisis mid-flow, reload persistence and export exclusion were all checked with no console errors. This ran under the production Content-Security-Policy, at 1280, 375 and 320 px. |
+| On-device AI | A real model (SmolLM2 360M, 195 MB) downloaded through the production CSP in about 6 seconds, then loaded and prepared on a software GPU in headless Chromium. Before, after and after deleting it, the download check matched WebLLM's own check. **Generating a reply could not be tested here.** In three runs, Chromium's software GPU crashed at the same point after 7 to 12 minutes without producing a word, even with a two-word prompt. AI mode itself was tested end to end with a stand-in engine (see *End-to-end flows*). Reply speed and quality still need real devices; see *Next steps*. |
+| Motion | Under `prefers-reduced-motion` or *Calm*, all entrance animations, flip animations, confetti and the button bob are off. The breathing pacer keeps its timing and words but does not grow and shrink. |
 
 ## Design system summary
 
@@ -114,6 +159,7 @@ An optional on-device model could be added later as an enhancement. It would rep
   - Light theme: warm neutrals (`#f7f5f1` background, white surfaces) and deep teal primary `#23676f`.
   - Dark theme: near-black `#0f1312` and teal `#6cbcb8`.
   - A terracotta accent, used sparingly.
+  - Round 2 adds a happy palette — sky, mint, sun, coral, pink and lavender — for tints, gradients, chips, cards and illustrations, each with a soft background and an "ink" text colour for light and dark.
   - All text meets AA contrast.
 - **Type.** System sans for reading, at 16 px with 1.65 line height. **Fraunces** (variable, self-hosted, 36 KB, SIL OFL 1.1) for page and section headings only.
 - **Shape.** 18 / 12 / 8 px corner radii, soft layered shadows, 44 px or larger touch targets.
@@ -123,4 +169,5 @@ An optional on-device model could be added later as an enhancement. It would rep
 
 - **Test with real people.** Five to eight people, including some with low mood or anxiety, should try the first five minutes (home → Find my path → level 1). Measure time to first completed level and where they hesitate.
 - **Clinical review.** Have a clinician review the path rules and the gentle path, using the existing [clinical review kit](CLINICAL-REVIEW.md).
-- **Optional on-device model.** Consider it only after the above, and only behind the deterministic safety layer.
+- **Try the on-device AI on real devices.** Test it on a mid-range laptop, an Android phone and an iPhone with WebGPU. Measure download and first-reply times, and read 50 replies against the system prompt's rules (kind, short, no medical advice, crisis instruction).
+- **Clinical review of the companion.** Ask a clinician to review the guided scripts and the AI system prompt with the [clinical review kit](CLINICAL-REVIEW.md), before promoting the companion widely.

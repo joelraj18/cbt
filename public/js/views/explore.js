@@ -29,6 +29,7 @@ export async function exploreView() {
         ${tile('#/toolbox', 'leaf', 'Quick tools for hard moments', 'Breathing, grounding, urge surfing and more — no sign-up, no waiting.')}
         ${tile('#/check-in', 'clipboard', 'Check-ins', 'Short questionnaires that show where you are and what is changing.')}
         ${tile('#/lines', 'quote', 'Things to say to yourself', `${countLines().total} believable self-talk lines for every topic and hard moment.`)}
+        ${tile('#/chat', 'chat', 'CBT companion', 'A private chat that walks you through a thought, a worry or a small step — with optional on-device AI.')}
         ${tile('#/traps', 'notebook', 'Thinking traps', `${THINKING_TRAPS.length} traps, ${allExamples().length} everyday examples with kinder replies, and practice at spotting them.`)}
       </div>
     </section>

@@ -3,6 +3,9 @@
 import { perf } from './perf.js';
 import { uid } from './dom.js';
 
+/** Keys kept out of backups (see exportAll). */
+export const LOCAL_ONLY_KV = new Set(['chat', 'library']);
+
 const DB_NAME = 'cbt-toolkit';
 const DB_VERSION = 1;
 const LS_KEY = 'cbt:fallback-db';
@@ -147,15 +150,17 @@ export const store = {
         && (!s || r.createdAt >= s) && (!u || r.createdAt <= u))
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   },
-  count() { return cache.length; },
-  all() { return cache.slice(); },
+  count() { return cache ? cache.length : 0; },
+  all() { return cache ? cache.slice() : []; },
 
   async kvGet(key, fallback = null) { const v = await backend.kvGet(key); return v === undefined ? fallback : v; },
   async kvSet(key, value) { await backend.kvSet(key, value); emit('kv', { key }); },
   async kvDel(key) { await backend.kvDel(key); emit('kv', { key }); },
 
   async exportAll() {
-    const kv = await backend.kvAll();
+    // The chat conversation and the PDF library stay on this device only: they can be large and personal, and
+    // the library can be rebuilt from the original files.
+    const kv = (await backend.kvAll()).filter((k) => !LOCAL_ONLY_KV.has(k.key));
     return { app: 'cbt-toolkit', format: 1, exportedAt: new Date().toISOString(), records: cache.slice(), kv };
   },
   /** Import a backup. mode: 'merge' keeps existing entries; 'replace' wipes first. */

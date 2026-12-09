@@ -38,8 +38,10 @@ import { pathView } from './views/path.js';
 import { exploreView } from './views/explore.js';
 import { linesView } from './views/lines.js';
 import { trapsView } from './views/traps.js';
+import { chatView } from './views/chat.js';
 import { initSelfTalk } from './ui/selftalk.js';
 import { initTrapCards } from './ui/traps.js';
+import { initChatFab } from './ui/chatfab.js';
 import { initPathBar, refreshPathBar } from './ui/pathbar.js';
 import { initMotion, enhance, withTransition } from './ui/motion.js';
 import { initInstall } from './lib/install.js';
@@ -75,6 +77,7 @@ function renderDrawer() {
       <a href="#/">${icon('home')} Home</a>
       ${NAV.map(([h, l, s]) => html`<a href="${h}" data-nav="${s}">${icon(NAV_ICON[s])} ${l}</a>`)}
       <a href="#/start">${icon('sparkle')} Find my path</a>
+      <a href="#/chat">${icon('chat')} CBT companion (chat)</a>
       <div class="group-label">More</div>
       <a href="#/course">${icon('target')} CBT courses</a><a href="#/programs">${icon('calendar')} Programmes</a><a href="#/toolbox">${icon('leaf')} Quick tools</a>
       <a href="#/check-in">${icon('clipboard')} Check-ins</a><a href="#/journal">${icon('notebook')} Journal</a><a href="#/mood">${icon('smile')} Mood log</a><a href="#/plan">${icon('list')} My plan</a>
@@ -206,6 +209,7 @@ function registerRoutes() {
   route('/explore', exploreView, { section: 'explore' });
   route('/lines', linesView, { section: 'lines' });
   route('/traps', trapsView, { section: 'traps' });
+  route('/chat', chatView, { section: 'chat' });
   route('/course', courseView, { section: 'course' });
   route('/course/session', courseSessionView, { section: 'course' });
   route('/course/session/:n', courseSessionView, { section: 'course' });
@@ -245,7 +249,7 @@ async function boot() {
   const bootStart = window.__bootStart ?? 0;
   perf.event('Downloaded & parsed app code', perf.now() - bootStart, `${EXERCISES.length} exercises · ${research.length} papers · ${ASSESSMENTS.length} questionnaires · ${AREAS.length} areas`);
   initInstall();
-  initMotion(); initSelfTalk(); initTrapCards();
+  initMotion(); initSelfTalk(); initTrapCards(); initChatFab();
   setTransition(withTransition);
   renderHeader(); renderFooter(); renderDrawer(); renderLivePanel(); initPathBar();
   const msg = $('#boot-msg');
