@@ -37,7 +37,9 @@ import { startView } from './views/start.js';
 import { pathView } from './views/path.js';
 import { exploreView } from './views/explore.js';
 import { linesView } from './views/lines.js';
+import { trapsView } from './views/traps.js';
 import { initSelfTalk } from './ui/selftalk.js';
+import { initTrapCards } from './ui/traps.js';
 import { initPathBar, refreshPathBar } from './ui/pathbar.js';
 import { initMotion, enhance, withTransition } from './ui/motion.js';
 import { initInstall } from './lib/install.js';
@@ -45,7 +47,7 @@ import { initInstall } from './lib/install.js';
 const NAV_ICON = { today: 'sun', path: 'flag', explore: 'map', learn: 'book', reports: 'chart' };
 /** Which main menu item a page belongs to (so the menu always shows where you are). */
 const NAV_FOR = { today: 'today', path: 'path', start: 'path', explore: 'explore', areas: 'explore', area: 'explore', exercise: 'explore', toolbox: 'explore',
-  programs: 'explore', course: 'explore', 'check-in': 'explore', lines: 'explore', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
+  programs: 'explore', course: 'explore', 'check-in': 'explore', lines: 'explore', traps: 'learn', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
   reports: 'reports', journal: 'reports', mood: 'reports', plan: 'reports' };
 const NAV = [
   ['#/today', 'Today', 'today'], ['#/path', 'My path', 'path'], ['#/explore', 'Explore', 'explore'], ['#/learn', 'Learn', 'learn'], ['#/reports', 'Progress', 'reports'],
@@ -203,6 +205,7 @@ function registerRoutes() {
   route('/path', pathView, { section: 'path' });
   route('/explore', exploreView, { section: 'explore' });
   route('/lines', linesView, { section: 'lines' });
+  route('/traps', trapsView, { section: 'traps' });
   route('/course', courseView, { section: 'course' });
   route('/course/session', courseSessionView, { section: 'course' });
   route('/course/session/:n', courseSessionView, { section: 'course' });
@@ -242,7 +245,7 @@ async function boot() {
   const bootStart = window.__bootStart ?? 0;
   perf.event('Downloaded & parsed app code', perf.now() - bootStart, `${EXERCISES.length} exercises · ${research.length} papers · ${ASSESSMENTS.length} questionnaires · ${AREAS.length} areas`);
   initInstall();
-  initMotion(); initSelfTalk();
+  initMotion(); initSelfTalk(); initTrapCards();
   setTransition(withTransition);
   renderHeader(); renderFooter(); renderDrawer(); renderLivePanel(); initPathBar();
   const msg = $('#boot-msg');

@@ -7,6 +7,7 @@ import { EXERCISES, EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { ASSESSMENTS, ASSESSMENT_BY_ID, scoreAssessment } from '../data/assessments.js';
 import { pageHead, areaStyle, levelBadge, cite } from '../ui/components.js';
 import { buildICS } from '../lib/ics.js';
+import { sectionTalk } from '../ui/selftalk.js';
 
 const DAYSETS = { 1: ['MO'], 2: ['MO', 'TH'], 3: ['MO', 'WE', 'FR'], 4: ['MO', 'TU', 'TH', 'SA'], 5: ['MO', 'TU', 'WE', 'TH', 'FR'], 6: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA'], 7: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] };
 
@@ -27,6 +28,7 @@ export async function planView() {
   const weekStart = startOfWeek(new Date());
   const done = (exId) => store.query({ type: exId, since: weekStart }).length;
   const sugg = suggestedAreas();
+  const talk = await sectionTalk('plan', { aside: true });
 
   const render = () => {
     const total = plan.items.reduce((s, i) => s + i.perWeek, 0);
@@ -52,6 +54,7 @@ export async function planView() {
             <div class="options">${AREAS.map((a) => html`<button class="chip" data-area="${a.id}" ${areaStyle(a.id)} aria-pressed="false"><span class="area-dot"></span>${a.name}</button>`)}</div>
             <button class="btn primary" style="margin-top:12px" data-build>${icon('sparkle')} Create plan</button></div>
           <div class="card flat"><h3>Why a plan?</h3><p class="small muted" style="margin:0">Deciding when and where you'll practise makes you much more likely to follow through ${cite('gollwitzer2006')}, and people who practise more between sessions improve more ${cite('mausbach2010')}.</p></div>
+          ${talk}
         </aside>
       </div></div>`;
   };

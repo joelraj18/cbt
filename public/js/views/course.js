@@ -17,6 +17,7 @@ import { courseProgress, sessionPlan, triage, courseAlerts, measureSeries, outco
 import { buildICS } from '../lib/ics.js';
 import { lineChart } from '../lib/charts.js';
 import { pageHead, cite, areaChip } from '../ui/components.js';
+import { sectionTalk } from '../ui/selftalk.js';
 import { siteURL } from './today.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -456,6 +457,7 @@ export async function courseView({ query = {} } = {}) {
         ${goals.length ? html`<section class="card"><h2 class="h3">${icon('target')} Your goals</h2>${goals.map((g) => html`<div style="margin-bottom:10px"><div class="small"><strong>${g.text}</strong></div>
           <div class="progress" role="progressbar" aria-label="Goal progress" aria-valuenow="${g.last ?? 0}" aria-valuemin="0" aria-valuemax="10"><span style="width:${(g.last ?? 0) * 10}%"></span></div>
           <div class="small faint">${g.first ?? '–'}/10 at the start → ${g.last ?? '–'}/10 now</div></div>`)}</section>` : ''}
+        ${await sectionTalk('course', { aside: true })}
         <section class="card flat"><h2 class="h3">${icon('calendar')} Weekly session reminder</h2>
           <form data-sched class="stack" style="--gap:10px">
             <div class="cluster"><label class="small" for="cs-day" style="min-width:60px">Day</label><select id="cs-day" style="width:auto">${DAYS.map((d, i) => html`<option value="${i}" ${Number(state.sessionDay) === i ? raw('selected') : ''}>${d}</option>`)}</select></div>

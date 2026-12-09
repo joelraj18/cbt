@@ -32,7 +32,7 @@ test('lines are short, believable and easy to convert', () => {
   for (const s of every()) {
     assert.ok(s.length <= 120, `too long: ${s}`);
     assert.ok(!/["“”]/.test(s), `no quotation marks: ${s}`);
-    assert.ok(!/\b(Let me|Am I|Was I)\b/.test(s), `hard to convert: ${s}`);
+    assert.ok(!/\b([Ll]et me|[Aa]m I|[Ww]as I)\b/.test(s), `hard to convert: ${s}`);
     assert.ok(!/'/.test(s), `use typographic apostrophes: ${s}`);
     assert.ok(!/\b(always will|never fail|perfect person|nothing can stop me|everything will be fine)\b/i.test(s), `over-the-top: ${s}`);
     assert.match(s, /[.?!]$/, `ends with punctuation: ${s}`);

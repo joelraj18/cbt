@@ -13,10 +13,16 @@ import { lineChart, barChart } from '../lib/charts.js';
 import { buildICS } from '../lib/ics.js';
 import { WIDGETS } from '../ui/widgets/index.js';
 import { THINKING_TRAPS } from '../data/learn.js';
+import { allExamples } from '../lib/traps.js';
 import { exerciseLines } from '../lib/selftalk.js';
 import { getSelfTalk, sayThisCard } from '../ui/selftalk.js';
 
 let ST = { favs: [], name: '', useName: false };
+// Exercises that work on thoughts point to the thinking-traps examples.
+const THOUGHT_EX = new Set(['thought-record', 'thinking-traps', 'decatastrophizing', 'procrastination-thoughts', 'sexual-thought-record']);
+const trapsCard = (ex) => (THOUGHT_EX.has(ex.id) ? html`<div class="card flat say-card"><h3>${icon('notebook')} Which trap is it?</h3>
+  <p class="small" style="margin:6px 0 10px">See ${allExamples().length} everyday examples of the ${THINKING_TRAPS.length} thinking traps, each with a kinder, balanced reply.</p>
+  <a class="arrow-link small" href="#/traps"><span>Open thinking traps</span>${icon('arrow')}</a></div>` : '');
 
 const TRAP_NAME = Object.fromEntries(THINKING_TRAPS.map((t) => [t.id, t.name]));
 
@@ -81,6 +87,7 @@ function renderGuide(panel, ex, show) {
     <aside class="stack">
       <div class="card flat"><h3>${icon('check')} Tips</h3><ul class="ticks small">${(ex.tips || []).map((t) => html`<li>${t}</li>`)}</ul></div>
       ${sayThisCard(exerciseLines(ex.id, ex.area), ST, { href: `#/lines?area=${ex.area}` })}
+      ${trapsCard(ex)}
       ${ex.pitfalls?.length ? html`<div class="card flat"><h3>${icon('alert')} Common pitfalls</h3><ul class="small">${ex.pitfalls.map((t) => html`<li>${t}</li>`)}</ul></div>` : ''}
       <div class="card flat"><h3>${icon('flask')} Evidence</h3>${levelBadge(ex.level)}<p class="small muted" style="margin-top:8px">${LEVELS[ex.level].desc}</p><button class="btn small ghost" data-go-sci>See the studies →</button></div>
     </aside></div>`);
@@ -103,6 +110,7 @@ function renderDo(panel, ex, query, show) {
     <aside class="stack">${ex.example ? html`<details class="more" ${ex.tool ? raw('open') : ''}><summary>See an example</summary>${exampleBox(ex)}</details>` : ''}
       <details class="more"><summary>Steps at a glance</summary><ol class="steps-list small">${ex.steps.map((s) => html`<li>${s}</li>`)}</ol></details>
       ${sayThisCard(exerciseLines(ex.id, ex.area), ST, { href: `#/lines?area=${ex.area}` })}
+      ${trapsCard(ex)}
       <div class="small faint">${icon('lock', 'icon')} Saved only in this browser. Drafts autosave as you type.</div></aside></div>`);
   const widgetEl = panel.querySelector('[data-widget]');
   const formEl = panel.querySelector('[data-form]');

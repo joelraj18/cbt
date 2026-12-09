@@ -10,6 +10,8 @@ import { areaStyle, adSlot, cite, exerciseCard, pageHead, refCard, REF_BY_ID, cr
 import { cycleBlock, mountCycles } from '../ui/cycle.js';
 import { linesForArea, linesFor } from '../lib/selftalk.js';
 import { getSelfTalk, linesBlock } from '../ui/selftalk.js';
+import { examplesFor } from '../lib/traps.js';
+import { exampleCard } from '../ui/traps.js';
 
 export async function areasView() {
   return {
@@ -61,6 +63,8 @@ export async function areaView({ params }) {
         ${cross.length ? html`<h3 style="margin-top:24px">Also useful for ${a.name.toLowerCase()}</h3><div class="grid" style="--min:260px">${cross.map((ex) => exerciseCard(ex))}</div>` : ''}</details>` : ''}
     </section>
 
+    ${trapBlock(a)}
+
     ${linesBlock(myLines, st, { title: 'Things to say to yourself', lede: 'Short, believable lines for the hard moments — tap the heart to keep one.', href: `#/lines?area=${a.id}`, moreLabel: `All ${linesFor({ topic: a.id }).length} lines for ${a.name.toLowerCase()}` })}
 
     <section class="section stack" style="--gap:12px">
@@ -79,4 +83,20 @@ export async function areaView({ params }) {
     </section>
   </div>`;
   return { title: a.name, body, mount: (root) => mountCycles(root, { area: cycles }) };
+}
+
+/** A few thinking-trap examples from this area, with a link to the full Traps page. */
+function trapBlock(a) {
+  const list = examplesFor({ topic: a.id });
+  if (!list.length) return '';
+  // A stable daily mix, at most one example per trap.
+  const day = Math.floor(Date.now() / 864e5);
+  const seen = new Set();
+  const pick = list.map((e, i) => ({ e, k: (i * 7919 + day * 31) % 997 })).sort((x, y) => x.k - y.k).map((x) => x.e)
+    .filter((e) => (seen.has(e.trap) ? false : seen.add(e.trap))).slice(0, 3);
+  return html`<section class="section" aria-labelledby="h-area-traps">
+    <div class="section-head"><h2 class="h3" id="h-area-traps">${icon('notebook')} Thinking traps that show up here</h2><a class="arrow-link" href="#/traps"><span>All thinking traps</span>${icon('arrow')}</a></div>
+    <p class="muted" style="margin-top:-4px">Read the thought, then press <strong>Talk back</strong> to see a kinder, more balanced reply.</p>
+    <ul class="exc-grid">${pick.map((e) => exampleCard(e, { showTrap: true }))}</ul>
+  </section>`;
 }

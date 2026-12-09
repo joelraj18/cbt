@@ -9,6 +9,8 @@ import { perf } from '../core/perf.js';
 import { QUESTIONS, CONCERNS } from '../data/pathfinder.js';
 import { nextQuestion, questionsEstimate, recommendPaths, buildPath, interpretText, phq2, gad2, mainArea } from '../lib/paths.js';
 import { cite } from '../ui/components.js';
+import { getSelfTalk } from '../ui/selftalk.js';
+import { sectionLines, voice } from '../lib/selftalk.js';
 import { startPath } from './path.js';
 
 const KEY = 'cbt:pathfinder';
@@ -32,6 +34,8 @@ function profileOf(a) {
 export async function startView({ query = {} } = {}) {
   let s = (!query.restart && load()) || { answers: {}, history: [], screen: 'intro' };
   if (query.restart) clear();
+  const talk = await getSelfTalk();
+  const startLine = sectionLines('start', 1)[0];
   if (query.mode === 'gentle' && s.screen === 'intro' && !Object.keys(s.answers).length) s.gentleDoor = true;
 
   const body = html`<div class="container finder-wrap"><div class="finder" data-finder aria-live="polite"></div></div>`;
@@ -68,6 +72,7 @@ export async function startView({ query = {} } = {}) {
         <p class="eyebrow">Find my path</p>
         <h1 class="display-sm">${s.gentleDoor ? 'Let’s go gently.' : 'Let’s find a path that fits you.'}</h1>
         <p class="lead">${s.gentleDoor ? 'I’ll ask a few short, simple questions — you can skip any of them. Then I’ll suggest small steps that feel doable today.' : 'I’ll ask a few short questions — about 2 minutes. You can skip any of them, and your answers stay on this device.'}</p>
+        ${startLine ? html`<p class="finder-line">${icon('quote')}<span>${voice(startLine.text, talk)}</span></p>` : ''}
         <div class="cluster" style="margin-top:22px"><button class="btn primary lg" type="button" data-begin>Let’s start ${icon('arrow')}</button><a class="btn ghost lg" href="#/path?choose=1">I’d rather choose myself</a></div>
         <p class="small muted" style="margin-top:22px">${icon('phone', 'icon')} In danger or thinking about suicide? <a href="#/help">Get help now</a>.</p></div>`;
     }

@@ -8,6 +8,8 @@ import { PROGRAMS } from '../data/programs.js';
 import { research } from '../data/research.js';
 import { pageHead } from '../ui/components.js';
 import { countLines } from '../lib/selftalk.js';
+import { allExamples } from '../lib/traps.js';
+import { THINKING_TRAPS } from '../data/learn.js';
 
 const tile = (href, ic, title, text) => html`<a class="tile" href="${href}"><span class="tile-icon" aria-hidden="true">${icon(ic)}</span><span class="tile-text"><strong>${title}</strong><span>${text}</span></span>${icon('arrow')}</a>`;
 
@@ -27,6 +29,7 @@ export async function exploreView() {
         ${tile('#/toolbox', 'leaf', 'Quick tools for hard moments', 'Breathing, grounding, urge surfing and more — no sign-up, no waiting.')}
         ${tile('#/check-in', 'clipboard', 'Check-ins', 'Short questionnaires that show where you are and what is changing.')}
         ${tile('#/lines', 'quote', 'Things to say to yourself', `${countLines().total} believable self-talk lines for every topic and hard moment.`)}
+        ${tile('#/traps', 'notebook', 'Thinking traps', `${THINKING_TRAPS.length} traps, ${allExamples().length} everyday examples with kinder replies, and practice at spotting them.`)}
       </div>
     </section>
 

@@ -7,8 +7,10 @@ import { pageHead, emptyState, segs } from '../ui/components.js';
 import { describeRecord } from '../ui/records.js';
 import { buildPersonalIndex } from '../lib/search-index.js';
 import { streaks } from '../lib/stats.js';
+import { sectionTalk } from '../ui/selftalk.js';
 
 export async function journalView({ query }) {
+  const talk = await sectionTalk('journal');
   const body = html`<div class="container">${pageHead({ title: 'Journal', lede: 'Everything you have saved — exercises, check-ins and mood logs. Stored only on this device.' })}
     <div class="card flat" style="margin-bottom:18px"><div class="grid" style="--min:170px;--gap:12px">
       <div class="search-box" style="grid-column:1/-1">${icon('search')}<input type="search" data-q placeholder="Search your own entries… (never leaves your device)" value="${query.q || ''}" aria-label="Search your entries"></div>
@@ -17,7 +19,7 @@ export async function journalView({ query }) {
       <div><label class="label small" for="jf-range">Period</label><select id="jf-range"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="" selected>All time</option></select></div>
       <div style="align-self:end"><button class="btn block" data-csv>${icon('download')} Export CSV</button></div>
     </div><div class="search-stats" data-stats></div></div>
-    <div data-list></div></div>`;
+    <div data-list></div>${talk}</div>`;
 
   const mount = (root) => {
     let idx = null;

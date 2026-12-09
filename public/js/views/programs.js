@@ -10,6 +10,7 @@ import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { ASSESSMENT_BY_ID } from '../data/assessments.js';
 import { programProgress, autoCompleteProgram, dayTarget } from '../lib/coach.js';
 import { pageHead, cite, areaChip, notFoundPage } from '../ui/components.js';
+import { sectionTalk } from '../ui/selftalk.js';
 import { startProgram } from './today.js';
 
 async function current() {
@@ -35,6 +36,7 @@ export async function programsView() {
       <div class="cluster"><a class="btn small" href="#/programs/${p.id}">See all days</a>${st?.id === p.id ? '' : html`<button class="btn small primary" data-start="${p.id}">Start</button>`}</div></article>`)}</div>
     <div class="callout good section"><div class="callout-title">${icon('target')} Want the full, therapy-style version?</div><p style="margin:0">The <a href="#/course">8-session CBT course</a> adds an assessment with standard questionnaires, your own CBT map and goals, weekly sessions with practice review, and a staying-well plan — structured the way psychologists deliver CBT.</p></div>
     <div class="callout info section"><div class="callout-title">${icon('info')} How programmes work</div><p style="margin:0">Each day unlocks the next calendar day, so practice is spread out — spaced practice sticks better than cramming. You can always choose to go on early. Finishing a day’s exercise ticks it off automatically. Programmes are structured self-help, similar to internet CBT courses ${cite('andersson2019')}, not a replacement for therapy.</p></div>
+    ${await sectionTalk('programs')}
   </div>`;
   return { title: 'Programmes', body, mount: (root) => on(root, 'click', '[data-start]', (e, b) => confirmStart(b.dataset.start)) };
 }
@@ -65,6 +67,7 @@ export async function programDetailView({ params }) {
         <p class="small" style="margin:4px 0">${day.lesson}</p><p class="small muted" style="margin:0"><strong>Task:</strong> ${day.task} · <a href="${t.href}">${day.ex ? EXERCISE_BY_ID[day.ex].title : day.checkin ? ASSESSMENT_BY_ID[day.checkin].title : 'CBT guide'}</a> (${t.minutes} min)</p></div></li>`;
     })}</ol>
     ${active ? html`<div class="cluster section"><button class="btn small danger" data-restart>${icon('refresh')} Restart from day 1</button><button class="btn small ghost" data-stop>Stop this programme</button></div>` : ''}
+    ${await sectionTalk('programs', { n: 2, id: 'h-say-prog' })}
   </div>`;
   const mount = (root) => {
     const offs = [

@@ -2,14 +2,20 @@
 // name" switch, favourites and lines for every exercise.
 import { html, on } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { MOMENTS, TOPICS, SELF_TALK_REFS, EXERCISE_LINES } from '../data/selftalk.js';
+import { MOMENTS, TOPICS, SELF_TALK_REFS, EXERCISE_LINES, SECTION_LINES } from '../data/selftalk.js';
 import { AREAS, areaColor } from '../data/areas.js';
 import { EXERCISE_BY_ID } from '../data/exercises/index.js';
-import { allLines, linesFor, countLines, lineId, lineById, toYou } from '../lib/selftalk.js';
+import { THINKING_TRAPS } from '../data/learn.js';
+import { TRAP_INFO } from '../data/traps.js';
+import { allLines, linesFor, countLines, lineId, lineById, toYou, voice } from '../lib/selftalk.js';
 import { pageHead, cite } from '../ui/components.js';
 import { lineCard, getSelfTalk, saveSelfTalk } from '../ui/selftalk.js';
 
 const TOPIC_IDS = Object.keys(TOPICS);
+/** Parts of the site that have their own lines, with where they appear. */
+const SECTIONS = [['today', 'Today', '#/today'], ['checkin', 'Checking in and mood', '#/check-in'], ['start', 'Finding your path', '#/start'], ['path', 'Walking your path', '#/path'],
+  ['programs', 'Programmes', '#/programs'], ['course', 'The CBT course', '#/course'], ['learn', 'Learning about CBT', '#/learn'], ['toolbox', 'Using the toolbox', '#/toolbox'],
+  ['plan', 'Planning your week', '#/plan'], ['journal', 'Writing in your journal', '#/journal'], ['progress', 'Looking at your progress', '#/reports'], ['help', 'When you need help now', '#/help']];
 const PAGE = 48;
 
 export async function linesView({ query }) {
@@ -18,6 +24,7 @@ export async function linesView({ query }) {
   const state = {
     topic: TOPIC_IDS.includes(query.area) ? query.area : TOPIC_IDS.includes(query.topic) ? query.topic : '',
     moment: MOMENTS.some((m) => m.id === query.moment) ? query.moment : '',
+    section: SECTION_LINES[query.section] ? query.section : '',
     saved: query.saved === '1',
     limit: PAGE,
   };
@@ -32,6 +39,20 @@ export async function linesView({ query }) {
           <ul>${EXERCISE_LINES[x.id].map((t) => html`<li><span class="lc-text">${st.useName ? toYou(t, st.name) : t}</span>
             <button type="button" class="lc-btn" data-line-fav="${lineId(t)}" aria-pressed="${String(st.favs.includes(lineId(t)))}" aria-label="Save this line" title="Save">${icon('heart')}</button></li>`)}</ul></div>`)}</div>`;
     })}
+  </details>`;
+
+  const pageFold = html`<details class="card flat fold" id="by-page" ${state.section ? 'open' : ''}><summary><h2 class="h3">${icon('map')} Lines for every part of the site</h2></summary>
+    <p class="muted">The same lines you’ll see around the site — for checking in, planning, learning, looking back and hard moments.</p>
+    <div class="ex-lines">${SECTIONS.map(([id, name, href]) => html`<div class="ex-lines-item${state.section === id ? ' is-target' : ''}" id="sec-${id}"><a href="${href}"><strong>${name}</strong></a>
+      <ul>${SECTION_LINES[id].map((t) => html`<li><span class="lc-text">${st.useName ? toYou(t, st.name) : t}</span>
+        <button type="button" class="lc-btn" data-line-fav="${lineId(t)}" aria-pressed="${String(st.favs.includes(lineId(t)))}" aria-label="Save this line" title="Save">${icon('heart')}</button></li>`)}</ul></div>`)}</div>
+  </details>`;
+
+  const trapFold = html`<details class="card flat fold" id="by-trap" ${query.trap ? 'open' : ''}><summary><h2 class="h3">${icon('notebook')} Lines to answer each thinking trap</h2></summary>
+    <p class="muted">When you catch a trap, a ready-made reply helps. <a href="#/traps">See examples of every trap →</a></p>
+    <div class="ex-lines">${THINKING_TRAPS.map((t) => html`<div class="ex-lines-item" id="trap-${t.id}"><a href="#/traps?t=${t.id}"><strong>${t.name}</strong></a>
+      <ul>${TRAP_INFO[t.id].lines.map((x) => html`<li><span class="lc-text">${st.useName ? toYou(x, st.name) : x}</span>
+        <button type="button" class="lc-btn" data-line-fav="${lineId(x)}" aria-pressed="${String(st.favs.includes(lineId(x)))}" aria-label="Save this line" title="Save">${icon('heart')}</button></li>`)}</ul></div>`)}</div>
   </details>`;
 
   const howFold = html`<details class="card flat fold" id="how"><summary><h2 class="h3">${icon('info')} How to use self-talk well</h2></summary>
@@ -79,7 +100,7 @@ export async function linesView({ query }) {
       <div style="text-align:center;margin-top:14px"><button type="button" class="btn" data-more hidden>Show more lines</button></div>
     </section>
 
-    <div class="stack-folds">${exerciseFold}${howFold}</div>
+    <div class="stack-folds">${exerciseFold}${trapFold}${pageFold}${howFold}</div>
     <p class="crisis-line">${icon('phone', 'icon')} In danger or thinking about suicide? <a href="#/help">Get help now</a></p>
   </div>`;
 
@@ -112,8 +133,14 @@ export async function linesView({ query }) {
         : String(html`<li class="empty-note">${state.saved ? 'No saved lines here yet. Tap the heart on any line to keep it.' : 'No lines match. Try another topic or moment.'}</li>`);
       root.querySelector('[data-more]').hidden = list.length <= state.limit;
     };
+    // The folds are drawn once; when the voice changes, re-say their lines too.
+    const revoice = () => root.querySelectorAll('.ex-lines .lc-text').forEach((el) => {
+      const l = lineById(el.parentElement.querySelector('[data-line-fav]')?.dataset.lineFav || '');
+      if (l) el.textContent = voice(l.text, st);
+    });
     const redraw = () => { drawFeature(); drawList(); };
     redraw();
+    if (state.section) setTimeout(() => root.querySelector(`#sec-${state.section}`)?.scrollIntoView({ block: 'center' }), 80);
     const press = (sel, b) => root.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const offs = [
       on(root, 'click', '[data-shuffle]', () => drawFeature(true)),
@@ -128,12 +155,12 @@ export async function linesView({ query }) {
         const form = root.querySelector('[data-name-form]');
         form.hidden = !useName;
         if (useName && !st.name) form.querySelector('input').focus();
-        redraw();
+        redraw(); revoice();
       }),
       on(root, 'submit', '[data-name-form]', async (e, form) => {
         e.preventDefault();
         Object.assign(st, await saveSelfTalk({ name: form.querySelector('input').value.trim().slice(0, 30), useName: true }));
-        redraw();
+        redraw(); revoice();
       }),
     ];
     const onChange = (e) => { st.favs = e.detail.favs; if (state.saved) drawList(); };

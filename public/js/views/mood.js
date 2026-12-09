@@ -5,6 +5,7 @@ import { fmtDateTime, dayKey, relTime, fmtNum } from '../core/format.js';
 import { mean, dailyMeans, pearson, describeR, streaks } from '../lib/stats.js';
 import { lineChart, heatmap, barChart } from '../lib/charts.js';
 import { pageHead, statTile } from '../ui/components.js';
+import { sectionTalk } from '../ui/selftalk.js';
 import { go } from '../core/router.js';
 import { EMOTIONS } from '../ui/forms.js';
 
@@ -32,6 +33,7 @@ export async function moodView() {
         <div class="stats" style="grid-template-columns:repeat(2,1fr)">${statTile('Average mood (7 days)', a7 != null ? a7.toFixed(1) : '–', a7 != null && p7 != null ? html`<span class="${a7 >= p7 ? 'kpi-up' : 'kpi-down'}">${a7 >= p7 ? '▲' : '▼'} ${Math.abs(a7 - p7).toFixed(1)} vs previous week</span>` : '')}
           ${statTile('Logging streak', `${st.current} day${st.current === 1 ? '' : 's'}`, `${recs.length} logs total`)}</div>
         <div class="card flat"><h3>Activity calendar</h3><div data-heat></div></div>
+        ${await sectionTalk('checkin', { aside: true })}
       </aside>
     </div>
     <section class="section card"><h2 style="font-size:1.2rem">Mood, anxiety & energy (daily averages)</h2><div data-trend></div></section>

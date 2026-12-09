@@ -8,6 +8,7 @@ import { AREA_BY_ID } from '../data/areas.js';
 import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { pageHead, crisisCallout, cite, areaStyle, refCard, REF_BY_ID, notFoundPage } from '../ui/components.js';
 import { lineChart } from '../lib/charts.js';
+import { sectionTalk } from '../ui/selftalk.js';
 
 const unit = (a) => (a.percent ? '%' : '');
 const fmtScore = (a, s) => `${fmtNum(s)}${a.percent ? '%' : ` / ${a.max}`}`;
@@ -17,13 +18,14 @@ export async function checkinListView() {
   const card = (a) => { const l = last(a.id); const s = l ? scoreAssessment(a, l.data.answers) : null; return html`<a class="card card-link" href="#/check-in/${a.id}" ${a.area !== 'general' ? areaStyle(a.area) : ''}>
     <div class="cluster" style="--gap:6px;margin-bottom:6px"><span class="badge ${a.validated ? 'ev-A' : 'ev-D'}">${a.validated ? 'Validated questionnaire' : 'Self-reflection check-in'}</span><span class="badge">${a.items.length} questions · ${a.minutes} min</span></div>
     <h3>${a.title}</h3>${s ? html`<p class="small" style="margin:0">Last: <strong>${fmtScore(a, s.score)}</strong> — ${s.band.label} · ${relTime(l.createdAt)}</p>` : html`<p class="small muted" style="margin:0">Not taken yet</p>`}</a>`; };
+  const talk = await sectionTalk('checkin');
   return {
     title: 'Check-ins',
     body: html`<div class="container">${pageHead({ title: 'Check-ins', lede: 'Short questionnaires give you a starting point and show whether things are really changing. Re-take them every 2 weeks.' })}
       <div class="callout info" style="margin-bottom:20px"><div class="callout-title">${icon('info')} Why measure?</div><p style="margin:0">Tracking scores regularly and acting on them improves outcomes — it shows when something is working and when to change course ${cite('lambert2018')}. We use the same "reliable change" thresholds as NHS psychological therapy services ${cite('nhs-tt-manual')}.</p></div>
       <h2>Validated questionnaires</h2><div class="grid" style="--min:280px">${ASSESSMENTS.filter((a) => a.validated).map(card)}</div>
       <h2 class="section">Area and everyday-life check-ins</h2><p class="muted small">Original self-reflection questions for the other five areas and for how much your difficulties affect daily life — useful for tracking your own change, but not validated and never a diagnosis.</p>
-      <div class="grid" style="--min:280px">${ASSESSMENTS.filter((a) => !a.validated).map(card)}</div></div>`,
+      <div class="grid" style="--min:280px">${ASSESSMENTS.filter((a) => !a.validated).map(card)}</div>${talk}</div>`,
   };
 }
 

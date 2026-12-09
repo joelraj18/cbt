@@ -1,6 +1,7 @@
 // Self-talk helpers: a flat, searchable list of lines with stable ids, daily picks, and the switch from "I" to
 // "you" (plus the person's name), which helps people step back from a stressful moment (Kross et al., 2014).
 import { MOMENTS, TOPICS, EXERCISE_LINES, SECTION_LINES } from '../data/selftalk.js';
+import { TRAP_INFO } from '../data/traps.js';
 
 /** Stable short id for a line (used for favourites), based on its text. */
 export function lineId(text) {
@@ -38,6 +39,7 @@ export function lineById(id) {
     EVERY = new Map(allLines().map((l) => [l.id, l]));
     for (const [ex, lines] of Object.entries(EXERCISE_LINES)) lines.forEach((text) => { const i = lineId(text); if (!EVERY.has(i)) EVERY.set(i, { id: i, text, exercise: ex }); });
     for (const [sec, lines] of Object.entries(SECTION_LINES)) lines.forEach((text) => { const i = lineId(text); if (!EVERY.has(i)) EVERY.set(i, { id: i, text, section: sec }); });
+    for (const [trap, t] of Object.entries(TRAP_INFO)) t.lines.forEach((text) => { const i = lineId(text); if (!EVERY.has(i)) EVERY.set(i, { id: i, text, trap }); });
   }
   return EVERY.get(id) || null;
 }
@@ -45,7 +47,8 @@ export function lineById(id) {
 export function countLines() {
   const ex = Object.values(EXERCISE_LINES).reduce((n, l) => n + l.length, 0);
   const sec = Object.values(SECTION_LINES).reduce((n, l) => n + l.length, 0);
-  return { topic: allLines().length, exercise: ex, section: sec, total: allLines().length + ex + sec };
+  const trap = Object.values(TRAP_INFO).reduce((n, t) => n + t.lines.length, 0);
+  return { topic: allLines().length, exercise: ex, section: sec, trap, total: allLines().length + ex + sec + trap };
 }
 
 /** Lines filtered by topic and/or moment ("all" or empty means any). */
@@ -93,6 +96,11 @@ export function lineOfDay(date = new Date(), { mood = null, anxiety = null, topi
 /** Lines for a section of the site (today, checkin, path, learn, progress, course, help). */
 export function sectionLines(section, n = 1, seed = daySeed()) {
   return pickSeeded((SECTION_LINES[section] || []).map((text) => ({ id: lineId(text), text, section })), seed, n);
+}
+
+/** Lines to answer a thinking trap, as line objects. */
+export function trapLineObjects(trap) {
+  return (TRAP_INFO[trap]?.lines || []).map((text) => ({ id: lineId(text), text, trap }));
 }
 
 /** Lines for an exercise; falls back to its topic’s lines. */

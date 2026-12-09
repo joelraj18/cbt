@@ -2,10 +2,11 @@ import { html, raw } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { CBT_GUIDE, MISTAKE_CYCLE, THINKING_TRAPS, GLOSSARY, FAQ, EVIDENCE_POINTS } from '../data/learn.js';
 import { AREAS, LEVELS } from '../data/areas.js';
-import { pageHead, adSlot, levelBadge, shortCite, REF_BY_ID } from '../ui/components.js';
+import { pageHead, adSlot, levelBadge, shortCite, REF_BY_ID, cite } from '../ui/components.js';
+import { sectionTalk } from '../ui/selftalk.js';
 import { cycleBlock, mountCycles } from '../ui/cycle.js';
-import { cite } from '../ui/components.js';
 import { countLines } from '../lib/selftalk.js';
+import { allExamples } from '../lib/traps.js';
 
 export async function learnView({ query }) {
   const cycles = [MISTAKE_CYCLE, ...AREAS.map((a) => ({ id: a.id, name: a.short, ...a.cycle }))];
@@ -13,6 +14,7 @@ export async function learnView({ query }) {
   const section = (g) => html`<section class="section" id="s-${g.id}"><h2>${g.title}</h2>${paras(g)}</section>`;
   const fold = (id, title, inner) => html`<details class="card flat fold" id="s-${id}"><summary><h3 class="h4">${title}</h3></summary>${inner}</details>`;
   const [what, idea, ...rest] = CBT_GUIDE;
+  const talk = await sectionTalk('learn');
   const body = html`<div class="container narrow">
     ${pageHead({ title: 'What is CBT? A plain-language guide', lede: 'A practical, down-to-earth explanation of Cognitive Behavioural Therapy — with everyday examples — so you can decide whether it is right for you.' })}
     ${section(what)}
@@ -23,8 +25,8 @@ export async function learnView({ query }) {
       <p class="muted">Open whatever you’re curious about — there’s no need to read it all.</p>
       <div class="stack" style="--gap:12px">
         ${rest.map((g) => fold(g.id, g.title, paras(g)))}
-        ${fold('traps', 'The 12 thinking traps', html`<p class="muted">Everyone falls into these sometimes — especially when stressed or low. They even show up in everyday language, and more often when someone is depressed ${cite('bathina2021')}; jumping to the worst case is common to many different problems ${cite('gellatly2016')}. Naming them makes them easier to question. <a href="#/exercise/thinking-traps">Take the quiz →</a></p>
-      <div class="grid" style="--min:260px">${THINKING_TRAPS.map((t) => html`<div class="card flat"><h3 style="font-size:1rem">${t.name}</h3><p class="small" style="margin:0 0 6px">${t.simple}</p><p class="small muted" style="margin:0 0 6px"><em>${t.example}</em></p><p class="small" style="margin:0"><strong>Ask yourself:</strong> ${t.question}</p></div>`)}</div>`)}
+        ${fold('traps', `The ${THINKING_TRAPS.length} thinking traps`, html`<p class="muted">Everyone falls into these sometimes — especially when stressed or low. They even show up in everyday language, and more often when someone is depressed ${cite('bathina2021')}; jumping to the worst case is common to many different problems ${cite('gellatly2016')}. Naming them makes them easier to question. <a href="#/traps">See ${allExamples().length} everyday examples and practise spotting them →</a></p>
+      <div class="grid" style="--min:260px">${THINKING_TRAPS.map((t) => html`<div class="card flat"><h3 style="font-size:1rem"><a href="#/traps?t=${t.id}">${t.name}</a></h3><p class="small" style="margin:0 0 6px">${t.simple}</p><p class="small muted" style="margin:0 0 6px"><em>${t.example}</em></p><p class="small" style="margin:0"><strong>Ask yourself:</strong> ${t.question}</p></div>`)}</div>`)}
         ${fold('selftalk', 'Helpful self-talk (and why big affirmations can backfire)', html`<p>What you say to yourself in a hard moment matters — but it has to be believable. When people with low self-esteem repeated “I’m a lovable person”, they felt <em>worse</em> ${cite('wood2009')}. Balanced lines work better: they admit the difficulty and point to a next step.</p>
       <div class="compare-lines"><div class="cl-bad"><strong>Instead of</strong><p>“I’m amazing and nothing can stop me.”</p><p>“Everything will be fine.”</p></div><div class="cl-good"><strong>Try</strong><p>“This is hard, and I’ve handled hard things before.”</p><p>“I don’t have to feel ready. I just have to start small.”</p></div></div>
       <p>Two more tricks with good evidence: short <em>instructions</em> to yourself (“Next: open the file”) improve performance ${cite('hatzigeorgiadis2011')}, and talking to yourself by name (“You can do this, Sam”) helps you step back from stress ${cite('kross2014')}.</p>
@@ -38,6 +40,8 @@ export async function learnView({ query }) {
     </section>
 
     ${adSlot('inArticle')}
+
+    ${talk}
 
     <div class="callout info section"><div class="callout-title">${icon('play')} Ready to try it?</div><p style="margin:0 0 10px">Answer a few short questions and get your own path of small, proven steps — or browse the topics yourself.</p><div class="cluster"><a class="btn primary" href="#/start">${icon('sparkle')} Find my path</a><a class="btn" href="#/explore">Explore topics</a></div></div>
   </div>`;
