@@ -102,6 +102,14 @@ The site is the static folder `public/`. Pick **one** of these options.
 
 Without the secrets the workflow simply skips the deploy step. `ci.yml` runs the tests on every push and pull request.
 
+### Option B2 — GitHub Pages (free, no other accounts)
+`.github/workflows/deploy-github-pages.yml` publishes `public/` to GitHub Pages on every push to `main`.
+1. One-time: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Push to `main`, or run **Actions → Deploy to GitHub Pages → Run workflow**.
+3. The site appears at `https://<your-user>.github.io/<repository>/`. Hash routing and relative paths mean the sub-folder needs no changes.
+
+GitHub Pages cannot send the security headers in `public/_headers` (Content-Security-Policy, frame protection). The site works without them, but Cloudflare Pages (Options A–C) applies them.
+
 ### Option C — Wrangler CLI
 ```bash
 npx wrangler pages deploy public --project-name cbt-toolkit

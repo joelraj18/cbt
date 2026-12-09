@@ -155,7 +155,7 @@ The later audit (accessibility, security, mobile, links, bugs and daily-use UX) 
 
 ## 9. Deployment checklist
 
-1. Push to GitHub. Connect the repository in Cloudflare Pages with build `npm run build` and output `public`, or add the API token and account ID secrets for the Actions workflow.
+1. Push to GitHub. Connect the repository in Cloudflare Pages with build `npm run build` and output `public`, or add the API token and account ID secrets for the Actions workflow. For GitHub Pages instead, set Settings → Pages → Source to "GitHub Actions"; `deploy-github-pages.yml` then publishes `public/` on every push to `main`.
 2. Set `SITE.url` in `public/js/config.js` and run `npm run build`.
 3. For AdSense, after approval: set `ADS.client` and the slot IDs, update `ads.txt`, run `npm run build`, and enable Privacy & messaging in AdSense.
 4. Put your country's crisis lines first in `public/js/data/resources.js`.
