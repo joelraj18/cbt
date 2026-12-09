@@ -7,7 +7,19 @@ import { ASSESSMENT_BY_ID } from '../data/assessments.js';
 import { COURSE_BY_ID } from '../data/courses.js';
 
 const KINDS = new Set(['exercise', 'assessment', 'mood', 'session', 'daily', 'course']);
-const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history)$/;
+const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history|path|path-history)$/;
+const PATH_KINDS = new Set(['gentle', 'quick', 'course', 'program']);
+const isISO = (v) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
+
+/** A saved path is only kept if its spec is one the app can build; level marks must be dates. */
+function cleanPath(v) {
+  const sp = v && v.spec;
+  if (!sp || typeof sp !== 'object' || !PATH_KINDS.has(sp.kind) || typeof sp.area !== 'string' || typeof sp.id !== 'string') return null;
+  const spec = { kind: sp.kind, area: sp.area.slice(0, 40), id: sp.id.slice(0, 80), ...(typeof sp.programId === 'string' ? { programId: sp.programId.slice(0, 40) } : {}) };
+  const done = {};
+  for (const [k, d] of Object.entries(v.done && typeof v.done === 'object' ? v.done : {})) if (/^\d{1,3}$/.test(k) && isISO(d)) done[k] = d;
+  return { spec, startedAt: isISO(v.startedAt) ? v.startedAt : new Date().toISOString(), done, profile: v.profile && typeof v.profile === 'object' ? v.profile : null };
+}
 const MAX_STRING = 20000, MAX_ARRAY = 500, MAX_KEYS = 200, MAX_DEPTH = 6;
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -83,7 +95,9 @@ export function sanitizeBackup(input) {
       updatedAt: Number.isNaN(new Date(r.updatedAt).getTime()) ? created.toISOString() : new Date(r.updatedAt).toISOString(), data, metrics });
     report.kept++;
   }
-  const kv = (Array.isArray(input.kv) ? input.kv : []).filter((k) => k && typeof k.key === 'string' && KV_KEY.test(k.key)).map((k) => ({ key: k.key, value: cleanValue(k.value) }));
+  const kv = (Array.isArray(input.kv) ? input.kv : []).filter((k) => k && typeof k.key === 'string' && KV_KEY.test(k.key))
+    .map((k) => ({ key: k.key, value: k.key === 'path' ? cleanPath(cleanValue(k.value)) : cleanValue(k.value) }))
+    .filter((k) => k.key !== 'path' || k.value);
   report.kv = kv.length;
   return { data: { app: 'cbt-toolkit', format: 1, exportedAt: typeof input.exportedAt === 'string' ? input.exportedAt : null, records, kv }, report };
 }

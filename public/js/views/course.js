@@ -30,7 +30,7 @@ const FREQ = ASSESSMENT_BY_ID.phq9.options.map((o) => ({ value: String(o.value),
 
 export async function getCourseState() { return (await store.kvGet('course', null)) || null; }
 
-async function startCourse(id) {
+export async function startCourse(id) {
   const prev = await getCourseState();
   if (prev) await archiveCourse(prev);
   await store.kvSet('course', { id, start: new Date().toISOString(), sessions: {}, goals: [], homework: [], sessionDay: new Date().getDay(), sessionTime: '18:00' });

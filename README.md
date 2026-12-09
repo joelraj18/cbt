@@ -14,9 +14,17 @@ A free, static web app that helps people work on seven areas of life with Cognit
 | **Sexual desire & intimacy** | Desire styles, brakes & accelerators, sensate focus, mindful body awareness, connection plan, intimacy thought record, desire diary, unwanted-urge trigger map |
 | **Impulsiveness** | Urge surfing (live urge-wave chart), STOP skill, chain analysis, pause rule, episodic future thinking, anger cool-down, HALT vulnerability check, pros & cons |
 
-**7 eight-session CBT courses · 59 interactive exercises · 8 guided programmes · 9 questionnaires (PHQ-9, GAD-7, WHO-5, a life impact check and 5 area check-ins) · 205 research references** (182 DOI-verified against Crossref; key numbers in 167 checked against their PubMed or OpenAlex abstracts).
+**7 eight-session CBT courses · 59 interactive exercises · 8 guided programmes · 9 questionnaires (PHQ-9, GAD-7, WHO-5, a life impact check and 5 area check-ins) · 212 research references** (189 DOI-verified against Crossref; abstracts for 174 retrieved from PubMed or OpenAlex to check key numbers).
 
 ### Highlights
+- **Find my path — a recommended path, one level at a time.** A short, kind set of questions (4–10, one per screen, every one skippable) recommends **one** path, with the reasons and the research behind it. The questions use the validated PHQ-2 and GAD-2, a kind safety question and questions about everyday impact, time and preferences. You can also describe how you feel in your own words; this is read on your device and never stored. Paths come in four kinds:
+  - a **gentle start** for hard days (six levels of 5 minutes or less);
+  - a **quick start** (six levels leading into a programme);
+  - an **8-session CBT course**;
+  - a **daily programme**.
+
+  Your path follows you: a slim **path bar** on every page shows *Level 2 of 6* with the next step one tap away, and levels tick themselves off when you save the exercise or check-in they ask for. Anyone at risk sees support and crisis lines first. There is deliberately no chatbot; see [`docs/UI-AUDIT.md`](docs/UI-AUDIT.md) for why.
+- **Calm, simple design.** One clear next step per screen, a 5-item menu, three "doors" on the home page (*I'm having a hard time · I want to work on something · I'm curious about CBT*), and progressive disclosure so long pages stay short. The look is warm neutrals, deep teal and a self-hosted display serif. It meets WCAG 2.2 AA in light and dark and respects reduced-motion settings.
 - **A CBT course structured the way psychologists deliver it.** Each of the 7 courses runs to 8 weekly sessions:
   1. An assessment with standard questionnaires, a safety and suitability screen, and a recommended level of support based on NICE stepped care.
   2. A personal **CBT map** (case formulation) and measurable goals.
@@ -25,7 +33,7 @@ A free, static web app that helps people work on seven areas of life with Cognit
 
   Every session follows the elements psychologists rate in CBT sessions (Cognitive Therapy Scale–Revised). Scores are tracked with NHS Talking Therapies reliable-change rules, and "not on track" alerts suggest stepping up to a professional. A printable **clinician summary** can be shared with a doctor or therapist.
 - **Honest clinical standards.** The `#/standards` page maps the course to the CBT competence framework, NICE, NHS Talking Therapies and APA guidance, rates its own coverage (including its limits), and shows the independent-review status. It never claims endorsement. Psychologists can review it with [`docs/CLINICAL-REVIEW.md`](docs/CLINICAL-REVIEW.md).
-- **A daily CBT routine.** The **Today** page (the app's start page) takes 10–15 minutes: a 30-second check-in, practice picked for you with the reason and the study behind it, a skill of the day, and an evening reflection. It tracks streaks and a weekly goal and welcomes you back after a gap ("never miss twice"). Daily reminders go to your own calendar, and the site installs as an app.
+- **A daily CBT routine.** The **Today** page takes 10–15 minutes and shows your path at the top: a 30-second check-in, practice picked for you with the reason and the study behind it, a skill of the day, and an evening reflection. It tracks streaks and a weekly goal and welcomes you back after a gap ("never miss twice"). Daily reminders go to your own calendar, and the site installs as an app.
 - **Guided programmes.** A 28-day *CBT Foundations* programme and seven 14-day programmes (Mood Lift, Calm, Focus, Build Better Habits, Take Back Your Time, Desire & Connection, Urge Control). One lesson and one task a day; each day unlocks the next calendar day and ticks itself off when you finish the exercise. Each programme starts and ends with a check-in so you can see what changed.
 - **Plain language first.** Every area and exercise opens with "In simple words" and an everyday worked example; an interactive *thought → feeling → body → behaviour* cycle shows how problems keep going and how CBT breaks the loop. The research is one click deeper.
 - **Honest evidence labels.** Each exercise is graded A (strong) → D (practice-based) and links to the studies behind it, with sample sizes and effect sizes.
@@ -154,20 +162,23 @@ public/                 ← the deployable site (Cloudflare Pages output directo
   js/app.js             boot sequence, header/nav, search palette, live activity panel
   js/config.js          site name + Google AdSense settings
   js/core/              router (hash), IndexedDB store, safe HTML templating, perf log, icons
-  js/lib/               search engine, stemmer, charts (SVG), stats, report engine, daily coach, CBT course engine (therapy.js), .ics, crypto, backup sanitiser, install prompt, ads
-  js/ui/                form/wizard engine, cycle diagram, shared components, 10 interactive widgets
-  js/views/             pages: today, CBT course (hub, sessions, notes, clinician summary), clinical standards, programmes, home, areas, exercise, check-ins, mood, plan, journal, reports, research, search, toolbox, learn, help, settings…
-  js/data/              areas, 7 CBT courses, 59 exercises, 8 programmes, daily skills, questionnaires, 205 research references, learning content, crisis lines
+  js/lib/               search engine, stemmer, charts (SVG), stats, report engine, daily coach, paths and Find my path (paths.js), CBT course engine (therapy.js), .ics, crypto, backup sanitiser, install prompt, ads
+  js/ui/                form/wizard engine, cycle diagram, shared components, path bar, 10 interactive widgets
+  js/views/             pages: home, Find my path (start), my path, explore, today, CBT course (hub, sessions, notes, clinician summary), clinical standards, programmes, home, areas, exercise, check-ins, mood, plan, journal, reports, research, search, toolbox, learn, help, settings…
+  js/data/              areas, Find-my-path questions and word lists, 7 CBT courses, 59 exercises, 8 programmes, daily skills, questionnaires, 212 research references, learning content, crisis lines
+  fonts/                Fraunces display font (self-hosted, SIL OFL 1.1)
   sw.js · manifest.webmanifest · _headers · ads.txt · robots.txt · sitemap.xml · icons/
 scripts/                dev server, build (sw precache, CSP, sitemap), citation verifier
 tests/                  node:test unit tests + optional Playwright e2e flows
 docs/REPORT.md          project report: plan, research method, evidence summary, QA results
 docs/AUDIT.md           site audit (accessibility, security, mobile, bugs, UX) and the daily-practice upgrade
 docs/CLINICAL-REVIEW.md review kit and sign-off form for psychologists
+docs/UI-AUDIT.md       UI audit, before/after metrics, the Find-my-path design and why there is no chatbot
 ```
 
 ## Credits & licences
 - PHQ-9 and GAD-7: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and colleagues, with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.
 - WHO-5 Well-Being Index © Psychiatric Research Unit, WHO Collaborating Centre in Mental Health — free to use.
 - Research metadata from Crossref, PubMed and OpenAlex; plain-language summaries are original.
+- Fraunces typeface © The Fraunces Project Authors, SIL Open Font License 1.1 (`public/fonts/Fraunces-OFL.txt`).
 - Code: MIT licence.

@@ -15,12 +15,14 @@ The guiding principle is to **explain things simply and show the science openly*
 | CBT courses | 7 × 8 weekly sessions. Each has an assessment with stepped-care triage, a CBT map and goals, 5 evidence-based skill sessions and a staying-well plan, plus not-on-track alerts and a printable clinician summary. |
 | Exercises | 59 (12 rated A · 37 B · 9 C · 1 D) |
 | Questionnaires | PHQ-9, GAD-7, WHO-5 (validated, verbatim), plus an original life impact check and 5 original area check-ins |
-| References | 205: meta-analyses, reviews and guidelines; randomised trials; and other studies, books and measures |
-| Verification | 182 DOIs resolved via Crossref · numbers in 167 checked against abstracts (139 PubMed, 28 OpenAlex) |
+| References | 212: meta-analyses, reviews and guidelines; randomised trials; and other studies, books and measures |
+| Verification | 189 DOIs resolved via Crossref · abstracts for 174 retrieved to check key numbers (144 PubMed, 30 OpenAlex) |
+| Find my path | 4–10 adaptive questions (PHQ-2, GAD-2, a safety question, impact, time, preferences) or your own words read on the device. It recommends one of four path kinds: a gentle start, a quick start, an 8-session course or a programme. Levels follow you on every page and tick themselves off. |
+| Design | Calm redesign: a 5-item menu, one primary action per screen, progressive disclosure. The home page is 50% shorter on phones (55 → 17 controls), topic pages 47% shorter and Learn 65% shorter. See [`UI-AUDIT.md`](UI-AUDIT.md). |
 | Daily practice | Today hub (check-in → personalised practice → skill of the day → reflection), streaks and weekly goal, 8 programmes (126 programme days), calendar reminders, installable app |
 | App start-up | ≈ 140 ms to interactive (local, headless Chromium) |
 | Search | 349 documents · 3,301 terms indexed in ≈ 48 ms · ≈ 6.5 ms per query |
-| Tests | 65/65 unit tests · 296/296 route renders with 0 JS errors · 40/40 end-to-end checks · full 8-session course walk-throughs for 5 courses (25/25 each) · 0 axe-core violations, including every step of every session · no sideways scrolling at 320 px |
+| Tests | 79/79 unit tests · 303/303 route renders with 0 JS errors · 50/50 end-to-end checks (including a full Find-my-path journey) · 0 axe-core violations on 60 Find-my-path screens and path states · full 8-session course walk-throughs for 5 courses (25/25 each) · 0 axe-core violations, including every step of every session · no sideways scrolling at 320 px |
 | Privacy | 0 bytes of user data sent anywhere; IndexedDB + optional AES-256-GCM encrypted backups |
 
 ---
@@ -39,6 +41,7 @@ The guiding principle is to **explain things simply and show the science openly*
 | *Added:* simple and understandable, with examples (like the Mind video) | A "What is CBT?" guide in plain words: the thought–feeling–behaviour cycle, how it becomes a habit, how CBT breaks it, and whether CBT is right for you. An interactive cycle diagram has 8 everyday examples, and every exercise has a worked example. All text is original. |
 | *Added:* room for Google AdSense | Reserved fixed-height slots, a consent prompt and ad-free sensitive pages. Also `ads.txt`, the privacy disclosures, and a build-time CSP switch. |
 | *Added:* make it therapy level, backed by psychologists | No site can truthfully claim every psychologist's backing, so the site claims none. Instead, 7 courses × 8 sessions follow psychologists' own standards:<br>• session elements of the Cognitive Therapy Scale–Revised;<br>• the five-domain CBT competence framework;<br>• NICE NG222/CG113 stepped care and NHS Talking Therapies measures;<br>• APA guidance.<br><br>It also provides an assessment with safety and suitability screening, a case formulation, goals, weekly measures with reliable-change and not-on-track alerts, homework review, relapse prevention, and a clinician summary for sharing. The Clinical standards page rates its own coverage and limits. A review kit (`docs/CLINICAL-REVIEW.md`) lets real psychologists review and sign off, and they are named only with consent. |
+| *Added:* a UI expert audit; simple, beautiful and beginner-friendly; a recommended path with levels, personalised by research-based questions | See [`UI-AUDIT.md`](UI-AUDIT.md). One recommended next step everywhere. **Find my path** asks validated, adaptive questions or reads your own words on the device, then recommends a path. The path's levels (*Level 1 → 2 → 3*) follow you on every page in a path bar and complete themselves from your saved work. A gentle path and a crisis screen cover hard days. There is no chatbot, for safety, privacy and device-support reasons; the rules are open and unit-tested. |
 | *Added:* audit and improve; help me do CBT daily | A full audit with fixes (see `docs/AUDIT.md`). A **Today** page is the app's start page: a 30-second check-in, up to four suggestions each with a reason and its study, a skill of the day, and an evening reflection. Also streaks, a weekly goal, guided day-by-day programmes, daily calendar reminders and an install prompt. |
 
 ---
@@ -136,7 +139,7 @@ Cross-cutting evidence that shaped the design:
 3. A mixed `??`/`||` syntax error in the charts module, a citation-spacing issue, organisation names shortened incorrectly ("NHS England" shown as "NHS"), header nav wrapping at 1280 px, and visible focus rings on programmatically focused headings.
 4. Interactive quick tools now open straight on "Do it", which suits hard moments better.
 
-The later audit (accessibility, security, mobile, links, bugs and daily-use UX) and its fixes are written up in [`AUDIT.md`](AUDIT.md).
+The later audit (accessibility, security, mobile, links, bugs and daily-use UX) and its fixes are written up in [`AUDIT.md`](AUDIT.md). The UI audit, calm redesign and Find my path, with before/after metrics and their own QA results, are in [`UI-AUDIT.md`](UI-AUDIT.md).
 
 ---
 

@@ -32,44 +32,45 @@ export async function areaView({ params }) {
   const count = (id) => store.query({ type: id }).length;
   const cycles = [{ id: a.id, name: a.short, ...a.cycle }];
 
+  const top = exs.slice(0, 6), rest = exs.slice(6);
+  const card = (ex) => exerciseCard(ex, { stats: html`${a.startHere.includes(ex.id) ? html`<span class="badge ev-B">Start here</span>` : ''}${count(ex.id) ? html`<span>${icon('check', 'icon')} done ${count(ex.id)}×</span>` : ''}<span>${ex.frequency.split(';')[0]}</span>` });
+  const fold = (id, title, inner) => html`<details class="card flat fold" id="${id}"><summary><h2 class="h4">${title}</h2></summary>${inner}</details>`;
   const body = html`<div class="container" ${areaStyle(a.id)}>
-    ${pageHead({ crumbs: [{ label: 'Areas', href: '#/areas' }, { label: a.name }], title: a.name, lede: a.tagline, area: a.id,
-      actions: html`<div class="cluster"><a class="btn primary" href="#/exercise/${a.startHere[0]}">${icon('play')} Start here</a><a class="btn" href="#/check-in/${a.checkin}">${icon('clipboard')} ${check.name} check</a></div>` })}
+    ${pageHead({ crumbs: [{ label: 'Explore', href: '#/explore' }, { label: a.name }], title: a.name, lede: a.tagline, area: a.id,
+      actions: html`<div class="cluster"><a class="btn primary" href="#/path?choose=1&area=${a.id}">${icon('flag')} Start a path for this</a><a class="btn" href="#/check-in/${a.checkin}">${icon('clipboard')} Check where you are</a></div>` })}
 
-    <div class="grid-2 wide-left">
+    <div class="grid-2 wide-left area-intro">
       <section class="callout simple"><div class="callout-title">${icon('info')} In simple words</div><p>${a.simple}</p>
         ${a.definitionRef ? html`<p class="small muted" style="margin:0">Definition based on ${cite(a.definitionRef)}.</p>` : ''}</section>
-      <section class="card flat"><h2 class="h3">${icon('clipboard')} Where are you now?</h2>
-        ${lastCheck ? html`<p class="small">Your last ${check.name} check was ${relTime(lastCheck.createdAt)}.</p>` : html`<p class="small muted">Take the ${check.minutes}-minute ${check.title.toLowerCase()} to get a baseline you can track.</p>`}
-        <a class="btn small soft" href="#/check-in/${a.checkin}">${lastCheck ? 'Check in again' : 'Take it now'}</a></section>
+      <section class="card first-steps" aria-labelledby="h-first"><h2 class="h3" id="h-first">${icon('play')} Best first steps</h2>
+        <ol class="first-list">${a.startHere.map((id) => { const ex = EXERCISE_BY_ID[id]; return html`<li><a href="#/exercise/${ex.id}"><strong>${ex.title}</strong><span class="small muted">${ex.tagline}</span></a><span class="small faint">${ex.minutes} min</span></li>`; })}</ol>
+        <p class="small muted" style="margin:10px 0 0">${lastCheck ? html`Your last ${check.name} check was ${relTime(lastCheck.createdAt)}. <a href="#/check-in/${a.checkin}">Check in again</a>` : html`Not sure where you are? <a href="#/check-in/${a.checkin}">Take the ${check.minutes}-minute check</a>.`}</p></section>
     </div>
-
-    <section class="section grid-2">
-      <div><h2>Common signs</h2><ul class="ticks">${a.signs.map((s) => html`<li>${s}</li>`)}</ul></div>
-      <div><h2>How CBT helps</h2><ul class="ticks">${a.howCbtHelps.map((s) => html`<li>${s}</li>`)}</ul></div>
-    </section>
 
     <section class="section"><h2>An everyday example</h2>
       ${cycleBlock(cycles, { id: 'area', intro: 'See how one situation can spiral through thoughts, feelings, the body and behaviour — and how changing just one link breaks the cycle.' })}</section>
 
-    <section class="section"><div class="section-head"><h2>Exercises — ranked by evidence and impact</h2><span class="small faint">Start at the top. "Start here" exercises are the best first steps.</span></div>
-      <div class="grid" style="--min:280px">${exs.map((ex) => exerciseCard(ex, { stats: html`${a.startHere.includes(ex.id) ? html`<span class="badge ev-B">Start here</span>` : ''}${count(ex.id) ? html`<span>${icon('check', 'icon')} done ${count(ex.id)}×</span>` : ''}<span>${ex.frequency.split(';')[0]}</span>` }))}</div>
-      ${cross.length ? html`<h3 style="margin-top:24px">Also useful for ${a.name.toLowerCase()}</h3><div class="grid" style="--min:260px">${cross.map((ex) => exerciseCard(ex))}</div>` : ''}
+    <section class="section"><div class="section-head"><h2>Exercises, best first</h2><span class="small faint">Ranked by strength of evidence and how easy they are to start.</span></div>
+      <div class="grid" style="--min:280px">${top.map(card)}</div>
+      ${rest.length || cross.length ? html`<details class="fold more-ex"><summary><span class="btn small"><span class="if-closed">Show all ${exs.length + cross.length} exercises</span><span class="if-open">Show fewer</span></span></summary>
+        ${rest.length ? html`<div class="grid" style="--min:280px;margin-top:14px">${rest.map(card)}</div>` : ''}
+        ${cross.length ? html`<h3 style="margin-top:24px">Also useful for ${a.name.toLowerCase()}</h3><div class="grid" style="--min:260px">${cross.map((ex) => exerciseCard(ex))}</div>` : ''}</details>` : ''}
+    </section>
+
+    <section class="section stack" style="--gap:12px">
+      ${fold('signs', 'Common signs', html`<ul class="ticks" style="margin:0">${a.signs.map((x) => html`<li>${x}</li>`)}</ul>`)}
+      ${fold('how', 'How CBT helps', html`<ul class="ticks" style="margin:0">${a.howCbtHelps.map((x) => html`<li>${x}</li>`)}</ul>`)}
+      ${fold('facts', 'Key facts', html`<div class="grid" style="--min:240px">${a.facts.map((f) => html`<div class="card flat"><p style="margin:0">${f.text}</p><p class="small" style="margin:8px 0 0">${cite(f.ref)}</p></div>`)}</div>`)}
+      ${fold('myths', 'Myths vs facts', html`<div class="stack">${a.myths.map((m) => html`<details class="more"><summary>Myth: “${m.myth}”</summary><p><strong>Fact:</strong> ${m.fact} ${cite(m.ref)}</p></details>`)}</div>`)}
+      ${fold('research', `The research behind ${a.name.toLowerCase()}`, html`<div class="grid" style="--min:300px">${refs.filter((r) => r.effect).slice(0, 6).map((r) => refCard(r, { compact: true }))}</div><p class="small" style="margin:12px 0 0"><a href="#/research?area=${a.id}">All ${refs.length} studies →</a></p>`)}
     </section>
 
     ${adSlot('inArticle')}
-
-    <section class="section"><h2>Key facts</h2><div class="grid" style="--min:260px">${a.facts.map((f) => html`<div class="card flat"><p style="margin:0">${f.text}</p><p class="small" style="margin:8px 0 0">${cite(f.ref)}</p></div>`)}</div></section>
-
-    <section class="section"><h2>Myths vs facts</h2><div class="stack">${a.myths.map((m) => html`<details class="more"><summary>Myth: “${m.myth}”</summary><p><strong>Fact:</strong> ${m.fact} ${cite(m.ref)}</p></details>`)}</div></section>
 
     <section class="section grid-2">
       <div class="callout warn"><div class="callout-title">${icon('alert')} When to get extra help</div><ul>${a.getHelp.map((g) => html`<li>${g}</li>`)}</ul><p style="margin:0"><a href="#/help">Find support and crisis lines →</a></p></div>
       ${a.id === 'depression' || a.id === 'impulsiveness' ? crisisCallout() : html`<div class="card flat"><h3>Using this with a therapist</h3><p class="small muted">Every exercise can be printed as a blank worksheet, and your Reports page can be printed or exported to share progress with a professional.</p><a class="btn small" href="#/reports">${icon('chart')} Reports</a></div>`}
     </section>
-
-    <section class="section"><div class="section-head"><h2>The research behind this area</h2><a href="#/research?area=${a.id}">All ${refs.length} studies →</a></div>
-      <div class="grid" style="--min:320px">${refs.filter((r) => r.effect).slice(0, 6).map((r) => refCard(r, { compact: true }))}</div></section>
   </div>`;
   return { title: a.name, body, mount: (root) => mountCycles(root, { area: cycles }) };
 }

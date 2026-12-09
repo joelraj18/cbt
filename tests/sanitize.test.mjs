@@ -42,3 +42,16 @@ test('removes prototype-polluting keys and caps depth', () => {
   let deep = {}; let cur = deep; for (let i = 0; i < 20; i++) { cur.n = {}; cur = cur.n; }
   assert.doesNotThrow(() => cleanValue(deep));
 });
+
+test('your path survives a backup round-trip; broken or crafted paths are dropped', () => {
+  const good = { spec: { kind: 'quick', area: 'anxiety', id: 'quick:anxiety' }, startedAt: '2026-12-01T09:00:00.000Z', done: { 0: '2026-12-01T10:00:00.000Z', 1: '<img src=x>', x: '2026-12-01T10:00:00.000Z' }, profile: { feeling: 3 } };
+  const { data } = sanitizeBackup({ ...base, records: [], kv: [{ key: 'path', value: good }, { key: 'path-history', value: [{ id: 'gentle:anxiety', levelsDone: 6 }] }] });
+  const path = data.kv.find((k) => k.key === 'path').value;
+  assert.deepEqual(path.spec, good.spec);
+  assert.deepEqual(path.done, { 0: '2026-12-01T10:00:00.000Z' }, 'only date marks on numbered levels are kept');
+  assert.ok(data.kv.some((k) => k.key === 'path-history'));
+  for (const bad of [{ spec: { kind: 'evil', area: 'x', id: 'y' } }, { spec: null }, 'path', { spec: { kind: 'quick', area: 7, id: 'q' } }]) {
+    const r = sanitizeBackup({ ...base, records: [], kv: [{ key: 'path', value: bad }] });
+    assert.equal(r.data.kv.length, 0, JSON.stringify(bad));
+  }
+});

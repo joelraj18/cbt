@@ -21,11 +21,15 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.waitForFunction(() => document.querySelector('.hero'), null, { timeout: 20000 });
   check('home page renders', true);
 
-  // quick mood
-  await page.fill('#quick-mood', '7');
-  await page.click('[data-quick-save]');
-  await page.waitForTimeout(300);
-  check('quick mood saved', (await count('mood')) === 1);
+  check('home offers one clear first step', (await page.locator('#main a.btn.primary').count()) === 1 && (await page.isVisible('.hero a.btn.primary[href="#/start"]')));
+  check('home offers a gentle way in for hard days', await page.isVisible('a.door[href="#/start?mode=gentle"]'));
+
+  // mood log
+  await go('#/mood');
+  await page.fill('#md-mood', '7');
+  await page.click('form[data-mood] button[type=submit]');
+  await page.waitForTimeout(400);
+  check('mood saved', (await count('mood')) === 1);
 
   // thought record wizard
   await go('#/exercise/thought-record?tab=do');
@@ -119,6 +123,8 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.fill('#ci-mood', '3');
   await page.fill('#ci-anx', '8');
   await page.fill('#ci-energy', '3');
+  check('optional check-in questions are folded away', !(await page.isVisible('#ci-int')));
+  await page.click('[data-ci-more] summary');
   await page.click('[data-focus="anxiety"]');
   await page.fill('#ci-int', 'Walk at lunch');
   await page.click('form[data-checkin] button[type=submit]');
@@ -146,6 +152,7 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.click('[data-skill]');
   await page.waitForTimeout(400);
   check('skill of the day marked as learned', await page.isVisible('[data-skill][disabled]'));
+  if (!(await page.isVisible('#rf-rate'))) await page.click('[data-reflect-more] summary');
   await page.fill('#rf-rate', '7');
   await page.fill('#rf-win', 'Asked a question in the meeting');
   await page.fill('#rf-tom', 'Walk at 12:30');
@@ -153,14 +160,41 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.waitForTimeout(600);
   check('evening reflection saved', (await page.evaluate(async () => (await import('./js/core/store.js')).store.query({ kind: 'daily' }).length)) === 1);
   check('all four daily steps done', await page.isVisible('h1:has-text("all done today")'));
-  check('streak counts today', /1 day/.test(await page.locator('.today-top .stat').first().innerText()));
+  check('streak counts today', /1 day\b/.test(await page.locator('.week-card .week-row').innerText()));
+  await page.click('[data-fold="reminders"] summary');
   const [icsDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-ics]')]);
   const icsText = require('fs').readFileSync(await icsDl.path(), 'utf8');
   check('daily reminders download as a repeating calendar event that links back', /RRULE:FREQ=DAILY/.test(icsText) && /#\/today/.test(icsText));
   await go('#/');
-  check('home shows “Your day” for returning users', await page.isVisible('.today-card-home'));
+  check('home shows the path card and “Today” for returning users', (await page.isVisible('.today-mini')) && (await page.isVisible('.path-card')));
   await go('#/journal');
   check('journal lists daily check-ins and reflections', (await page.isVisible('.entry-title:has-text("Daily check-in")')) && (await page.isVisible('.entry-title:has-text("Evening reflection")')));
+
+  // Find my path: a few questions → one recommended path → levels that follow you from page to page
+  const levelsDone = () => page.evaluate(async () => Object.keys((await (await import('./js/core/store.js')).store.kvGet('path'))?.done || {}).length);
+  await go('#/start?restart=1');
+  await page.click('[data-begin]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="4"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="productivity"]');
+  await page.click('[data-continue]'); await page.waitForTimeout(150);
+  check('Find my path adapts: no mood questionnaire for procrastination', await page.isVisible('.q-text:has-text("getting in the way")'));
+  await page.click('[data-answer="1"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="short"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="practice"]'); await page.waitForTimeout(400);
+  const result = await page.locator('[data-finder]').innerText();
+  check('a quick-start path is recommended, with reasons', (await page.isVisible('[data-accept]')) && /Quick start/i.test(result) && /Why this path|because|You prefer/i.test(result));
+  await page.click('[data-accept]'); await page.waitForTimeout(900);
+  check('accepting opens the path at level 1', page.url().includes('#/path') && (await page.locator('.journey li.current').count()) === 1 && (await page.locator('.journey li').count()) === 6);
+  await page.click('.journey li.current a.btn.primary'); await page.waitForTimeout(800);
+  check('level 1 opens its page, with the path bar on it', page.url().includes('#/area/productivity') && (await page.isVisible('#pathbar [data-path-done]')));
+  await page.click('#pathbar [data-path-done]'); await page.waitForTimeout(800);
+  check('“Done — next level” completes level 1', (await levelsDone()) === 1);
+  await go('#/check-in/checkin-productivity');
+  await page.evaluate(() => { const g = new Map(); document.querySelectorAll('form[data-q] input[type=radio]').forEach((r) => { if (!g.has(r.name)) g.set(r.name, r); }); g.forEach((r) => r.click()); });
+  await page.click('form[data-q] button[type=submit]'); await page.waitForTimeout(900);
+  check('level 2 completes itself when the check-in is saved', (await levelsDone()) === 2);
+  await go('#/path'); await page.waitForTimeout(300);
+  check('the path page shows progress and the next level', (await page.locator('.journey li.done').count()) === 2 && (await page.locator('.journey li.current').count()) === 1);
 
   // CBT course: assessment → CBT map and goals → first skill session → clinician summary
   const answerRadios = (val) => page.evaluate((val) => {

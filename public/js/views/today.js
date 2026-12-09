@@ -14,6 +14,8 @@ import { dailyStats, todaysCheckin, todaysReflection, typesDoneToday, recommend,
 import { buildICS } from '../lib/ics.js';
 import { canInstall, promptInstall, isIOS, isStandalone, onInstallChange } from '../lib/install.js';
 import { courseProgress } from '../lib/therapy.js';
+import { syncPath, pathCard } from '../ui/pathbar.js';
+import { routeOf } from '../lib/paths.js';
 import { SESSION_COUNT } from '../data/courses.js';
 import { pageHead, cite, levelBadge, areaChip, crisisCallout } from '../ui/components.js';
 
@@ -49,7 +51,9 @@ export async function todayView() {
   const doneTypes = typesDoneToday(records, now);
   const practisedToday = records.some((r) => r.kind === 'exercise' && dayKey(r.createdAt) === dayKey(now));
   const prog = programProgress(programState, records, now);
-  const recs = recommend({ records, now, plan, programState, courseState, limit: 4 });
+  const pathProg = await syncPath();
+  const pathRoute = pathProg?.level ? routeOf(pathProg.level.href) : null;
+  const recs = recommend({ records, now, plan, programState, courseState, limit: 5 }).filter((r) => !pathRoute || routeOf(r.href) !== pathRoute || r.kind === 'help').slice(0, 3);
   const cp = courseProgress(courseState, records, now);
   const skill = skillForDate(now);
   const skillSeen = pref.get('skill-seen') === dayKey(now);
@@ -60,22 +64,15 @@ export async function todayView() {
   perf.event('Planned your day', perf.now() - t0, `${recs.length} suggestions · streak ${stats.streak}`);
 
   const body = html`<div class="container">
-    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}. Your daily CBT takes about 10–15 minutes: check in, practise one skill, learn one idea, reflect.` })}
+    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })} · about 10–15 minutes, one step at a time.` })}
     ${flagged ? crisisCallout() : ''}
     ${stats.returningAfterGap ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} Welcome back</div><p style="margin:0">Missing a few days doesn’t undo your progress — in habit research, a missed day made no lasting difference ${cite('lally2010')}. The trick is not to miss twice: even a 2-minute check-in today keeps the habit alive.</p></div>` : ''}
     ${stats.milestone ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} ${stats.milestone}-day streak!</div><p style="margin:0">You have shown up ${stats.milestone} days in a row. Regular practice is what makes CBT work ${cite('mausbach2010')}.</p></div>` : ''}
     ${justFinishedDay ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('check')} ${justFinishedDay.program.name}: day ${justFinishedDay.index + 1} complete</div><p style="margin:0">${justFinishedDay.index + 1 >= justFinishedDay.program.days ? 'You finished the whole programme — brilliant. Compare your check-ins in your progress report.' : 'Nice work. The next day unlocks tomorrow — spacing practice out helps it stick.'}</p></div>` : ''}
 
-    <section class="today-top">
-      <div class="stat"><div class="label">Streak</div><div class="value">${icon('bolt', 'icon')} ${stats.streak} day${stats.streak === 1 ? '' : 's'}</div><div class="delta faint">Best ${stats.best}</div></div>
-      <div class="stat"><div class="label">This week</div><div class="value">${stats.weekPractice} / ${stats.weeklyGoal} <span class="small faint">days</span></div>
-        <div class="week-dots" aria-label="Practice days this week">${stats.week.map((w) => html`<span class="wd ${w.practice ? 'on' : w.any ? 'some' : ''} ${w.isToday ? 'today' : ''}" title="${fmtDate(w.date, { weekday: 'long' })}: ${w.practice ? 'practised' : w.any ? 'checked in' : w.future ? 'to come' : 'no practice'}">${fmtDate(w.date, { weekday: 'narrow' })}</span>`)}</div></div>
-      <div class="stat today-steps"><div class="label">Today</div><div class="value">${stepsDone} / 4 <span class="small faint">steps</span></div>
-        <ol class="mini-steps">${steps.map(([l, ok, href], i) => html`<li class="${ok ? 'ok' : ''}"><a href="${href}" data-jump="${href}">${ok ? '✓' : i + 1} ${l}</a></li>`)}</ol></div>
-    </section>
-
-    <div class="grid-2 wide-left section" style="margin-top:20px">
+    <div class="grid-2 wide-left section" style="margin-top:8px">
       <div class="stack" style="--gap:20px">
+        ${pathCard(pathProg)}
         <section class="card" id="today-checkin" aria-labelledby="h-checkin">
           <h2 class="h3" id="h-checkin">${icon('smile')} 1 · Check in ${checkin ? html`<span class="badge ev-A">Done ${fmtTime(checkin.createdAt)}</span>` : ''}</h2>
           ${checkin ? html`<p style="margin:0">Mood <strong>${checkin.data.mood ?? '–'}</strong>/10 · anxiety <strong>${checkin.data.anxiety ?? '–'}</strong>/10 · energy <strong>${checkin.data.energy ?? '–'}</strong>/10${checkin.data.sleep != null ? html` · slept ${checkin.data.sleep} h` : ''}${checkin.data.focus && AREA_BY_ID[checkin.data.focus] ? html` · focus: ${AREA_BY_ID[checkin.data.focus].name.toLowerCase()}` : ''}</p>
@@ -86,10 +83,10 @@ export async function todayView() {
 
         <section class="card" id="today-practice" aria-labelledby="h-practice">
           <h2 class="h3" id="h-practice" tabindex="-1">${icon('play')} 2 · Today’s practice</h2>
-          <p class="muted small">Picked for you from your check-in, your plan, your programme and the time of day. Each one says why.</p>
+          <p class="muted small">${pathProg && !pathProg.finished ? 'Besides your path, these fit today — each one says why.' : 'Picked for you from your check-in and the time of day. Each one says why.'}</p>
           <div class="stack" style="--gap:10px">${recs.map((r) => recCard(r))}</div>
           ${doneTypes.size ? html`<p class="small" style="margin:14px 0 0"><strong>Done today:</strong> ${[...doneTypes].map((t, i) => html`${i ? ', ' : ''}<a href="#/exercise/${t}?tab=history">${EXERCISE_BY_ID[t]?.title || t}</a>`)}</p>` : ''}
-          <p class="small" style="margin:10px 0 0"><a href="#/toolbox">Toolbox</a> · <a href="#/areas">All exercises</a> · <a href="#/plan">My weekly plan</a></p>
+          <p class="small" style="margin:10px 0 0"><a href="#/toolbox">Quick tools</a> · <a href="#/explore">Explore</a> · <a href="#/plan">My weekly plan</a></p>
         </section>
 
         <section class="card" id="today-skill" aria-labelledby="h-skill">
@@ -98,21 +95,28 @@ export async function todayView() {
           <h3 class="h4" style="margin:0 0 6px">${skill.title}</h3>
           <p class="small">${skill.text}${skill.ref ? html` ${cite(skill.ref)}` : ''}</p>
           ${skill.tip ? html`<p class="small"><strong>${skill.tip}</strong></p>` : ''}
-          <div class="cluster"><button class="btn small ${skillSeen ? '' : 'primary'}" data-skill ${skillSeen ? raw('disabled') : ''}>${icon('check')} ${skillSeen ? 'Learned today' : 'Got it'}</button><a class="btn small ghost" href="${skill.href}">Learn more</a></div>
+          <div class="cluster"><button class="btn small ${skillSeen ? '' : 'soft'}" data-skill ${skillSeen ? raw('disabled') : ''}>${icon('check')} ${skillSeen ? 'Learned today' : 'Got it'}</button><a class="btn small ghost" href="${skill.href}">Learn more</a></div>
         </section>
 
         <section class="card" id="today-reflect" aria-labelledby="h-reflect" ${evening && !reflection ? raw('style="border-color:var(--primary)"') : ''}>
           <h2 class="h3" id="h-reflect">${icon('moon')} 4 · Evening reflection ${reflection ? html`<span class="badge ev-A">Done</span>` : ''}</h2>
           ${reflection ? html`<p style="margin:0">Day rated <strong>${reflection.data.rating ?? '–'}</strong>/10.${reflection.data.win ? html` Win: ${reflection.data.win}` : ''}</p>${reflection.data.tomorrow ? html`<p class="small muted" style="margin:6px 0 0">Tomorrow: ${reflection.data.tomorrow}</p>` : ''}`
-          : html`<p class="muted small">${evening ? 'It’s evening — three quick questions to close the day.' : 'Come back this evening, or do it now.'} Noticing wins and planning one step for tomorrow builds momentum.</p>${reflectForm()}`}
+          : evening ? html`<p class="muted small">It’s evening — three quick questions to close the day. Noticing wins and planning one step for tomorrow builds momentum.</p>${reflectForm()}`
+            : html`<p class="muted small">Best done this evening: rate the day, note one win and plan one small step for tomorrow.</p><details class="more" data-reflect-more><summary>Do it now</summary>${reflectForm()}</details>`}
         </section>
       </div>
 
       <aside class="stack" style="--gap:20px">
-        ${courseCard(cp)}
-        ${programCard(prog)}
-        <section class="card flat" aria-labelledby="h-stay">
-          <h2 class="h3" id="h-stay">${icon('calendar')} Stay on track</h2>
+        <section class="card flat week-card" aria-labelledby="h-week"><h2 class="h4" id="h-week">${icon('calendar')} Your week</h2>
+          <div class="week-row"><div><div class="label">Streak</div><div class="value">${icon('bolt', 'icon')} ${stats.streak} day${stats.streak === 1 ? '' : 's'}</div></div>
+            <div><div class="label">Practice days</div><div class="value">${stats.weekPractice} / ${stats.weeklyGoal}</div></div></div>
+          <div class="week-dots" aria-label="Practice days this week">${stats.week.map((w) => html`<span class="wd ${w.practice ? 'on' : w.any ? 'some' : ''} ${w.isToday ? 'today' : ''}" title="${fmtDate(w.date, { weekday: 'long' })}: ${w.practice ? 'practised' : w.any ? 'checked in' : w.future ? 'to come' : 'no practice'}">${fmtDate(w.date, { weekday: 'narrow' })}</span>`)}</div>
+          <div class="label" style="margin-top:14px">Today · ${stepsDone} of 4 steps</div>
+          <ol class="mini-steps">${steps.map(([l, ok, href], i) => html`<li class="${ok ? 'ok' : ''}"><a href="${href}" data-jump="${href}">${ok ? '✓' : i + 1} ${l}</a></li>`)}</ol>
+        </section>
+        ${cp && pathProg?.path.kind !== 'course' ? courseCard(cp) : ''}
+        ${prog && pathProg?.path.kind !== 'program' ? programCard(prog) : ''}
+        <details class="card flat fold" data-fold="reminders"><summary><h2 class="h4" id="h-stay">${icon('calendar')} Reminders</h2></summary>
           <form data-settings class="stack" style="--gap:10px">
             <div class="cluster"><label class="small" for="ds-m" style="min-width:120px">Morning check-in</label><input type="time" id="ds-m" value="${settings.morning}" style="width:auto"></div>
             <div class="cluster"><label class="small" for="ds-e" style="min-width:120px">Evening reflection</label><input type="time" id="ds-e" value="${settings.evening}" style="width:auto"></div>
@@ -121,16 +125,15 @@ export async function todayView() {
           </form>
           <p class="small faint" style="margin:10px 0 0">Calendar reminders work on any phone or computer, with no account and no tracking. Tying practice to a set time makes it far more likely to happen ${cite('gollwitzer2006')}.</p>
           <div data-install style="margin-top:12px"></div>
-        </section>
-        <section class="card flat" aria-labelledby="h-why">
-          <h2 class="h3" id="h-why">${icon('flask')} Why a daily routine works</h2>
+        </details>
+        <details class="card flat fold"><summary><h2 class="h4" id="h-why">${icon('flask')} Why a daily routine works</h2></summary>
           <ul class="small" style="margin:0">
             <li>People who practise more between sessions improve more ${cite('mausbach2010')}.</li>
             <li>Tracking your progress raises the odds of reaching goals ${cite('harkin2016')}.</li>
             <li>A new routine takes about 66 days to feel automatic — and one missed day doesn’t matter ${cite('lally2010')}.</li>
             <li>Regular check-ins help you notice what is working ${cite('lambert2018')}.</li>
           </ul>
-        </section>
+        </details>
       </aside>
     </div>
   </div>`;
@@ -211,10 +214,12 @@ function checkinForm() {
     ${slider('ci-mood', 'Mood', 'very low', 'great')}
     ${slider('ci-anx', 'Anxiety or stress', 'calm', 'extreme')}
     ${slider('ci-energy', 'Energy', 'exhausted', 'full of energy')}
-    <div class="field"><label class="label" for="ci-sleep">Hours slept last night <span class="faint small">(optional)</span></label><input type="number" id="ci-sleep" min="0" max="16" step="0.5" inputmode="decimal" style="max-width:140px"></div>
+    <details class="more ci-more" data-ci-more><summary>Add more — sleep, focus, intention (optional)</summary>
+    <div class="field" style="margin-top:12px"><label class="label" for="ci-sleep">Hours slept last night <span class="faint small">(optional)</span></label><input type="number" id="ci-sleep" min="0" max="16" step="0.5" inputmode="decimal" style="max-width:140px"></div>
     <div class="field"><span class="label" id="ci-focus-l">What would you most like to work on today? <span class="faint small">(optional)</span></span>
       <div class="options" role="group" aria-labelledby="ci-focus-l">${AREAS.map((a) => html`<button type="button" class="chip" data-focus="${a.id}" aria-pressed="false" style="--area:${areaColor(a.id)}"><span class="area-dot"></span>${a.short}</button>`)}</div></div>
     <div class="field"><label class="label" for="ci-int">One small intention for today <span class="faint small">(optional)</span></label><input type="text" id="ci-int" placeholder="e.g. Go for a 10-minute walk at lunch" maxlength="200"></div>
+    </details>
     <button class="btn primary" type="submit">${icon('check')} Check in</button></form>`;
 }
 
@@ -233,7 +238,7 @@ function recCard(r) {
     <div class="rec-main"><div class="cluster" style="--gap:6px;margin-bottom:4px">${r.kind === 'program' ? html`<span class="badge ev-B">Programme</span>` : r.kind === 'course' ? html`<span class="badge ev-B">CBT course</span>` : r.kind === 'review' ? html`<span class="badge ev-C">Review</span>` : r.kind === 'checkin' ? html`<span class="badge">Check-in</span>` : r.kind === 'help' ? html`<span class="badge ev-D">Support</span>` : ''}${r.level ? levelBadge(r.level, false) : ''}<span class="badge">${r.minutes} min</span>${r.area && AREA_BY_ID[r.area] ? areaChip(r.area) : ''}</div>
       <h3 class="h4" style="margin:2px 0 4px">${r.title}</h3>
       <p class="small muted" style="margin:0"><strong>Why today:</strong> ${r.reason} ${(r.refs || []).map((id) => cite(id))}</p></div>
-    <a class="btn ${r.kind === 'help' ? 'danger' : r.kind === 'review' ? '' : 'primary'} small" href="${r.href}">${r.kind === 'help' ? 'Get support' : r.kind === 'review' ? 'Review' : 'Start'} ${icon('arrow')}</a></article>`;
+    <a class="btn ${r.kind === 'help' ? 'danger' : r.kind === 'review' ? '' : 'soft'} small" href="${r.href}">${r.kind === 'help' ? 'Get support' : r.kind === 'review' ? 'Review' : 'Start'} ${icon('arrow')}</a></article>`;
 }
 
 function courseCard(cp) {
@@ -254,12 +259,7 @@ function courseCard(cp) {
 }
 
 function programCard(pr) {
-  if (!pr) {
-    return html`<section class="card" aria-labelledby="h-prog"><h2 class="h3" id="h-prog">${icon('map')} Follow a guided programme</h2>
-      <p class="small muted">Not sure what to do each day? A programme gives you one short lesson and one exercise a day.</p>
-      <div class="stack" style="--gap:8px">${PROGRAMS.slice(0, 4).map((p) => html`<div class="split"><span class="small"><strong>${p.name}</strong> · ${p.days} days${p.area ? html` · ${AREA_BY_ID[p.area].name.toLowerCase()}` : ''}</span><button class="btn small soft" data-start-program="${p.id}">Start</button></div>`)}</div>
-      <p class="small" style="margin:12px 0 0"><a href="#/programs">See all ${PROGRAMS.length} programmes →</a></p></section>`;
-  }
+  if (!pr) return '';
   const p = pr.program;
   if (pr.finished) {
     return html`<section class="card" aria-labelledby="h-prog"><h2 class="h3" id="h-prog">${icon('sparkle')} ${p.name} complete</h2><p class="small">You finished all ${p.days} days. Keep the skills that helped most in your weekly plan, or start another programme.</p>

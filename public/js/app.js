@@ -33,11 +33,19 @@ import { todayView } from './views/today.js';
 import { programsView, programDetailView } from './views/programs.js';
 import { courseView, courseSessionView, courseSummaryView } from './views/course.js';
 import { standardsView } from './views/standards.js';
+import { startView } from './views/start.js';
+import { pathView } from './views/path.js';
+import { exploreView } from './views/explore.js';
+import { initPathBar, refreshPathBar } from './ui/pathbar.js';
 import { initInstall } from './lib/install.js';
 
+const NAV_ICON = { today: 'sun', path: 'flag', explore: 'map', learn: 'book', reports: 'chart' };
+/** Which main menu item a page belongs to (so the menu always shows where you are). */
+const NAV_FOR = { today: 'today', path: 'path', start: 'path', explore: 'explore', areas: 'explore', area: 'explore', exercise: 'explore', toolbox: 'explore',
+  programs: 'explore', course: 'explore', 'check-in': 'explore', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
+  reports: 'reports', journal: 'reports', mood: 'reports', plan: 'reports' };
 const NAV = [
-  ['#/today', 'Today', 'today'], ['#/course', 'CBT course', 'course'], ['#/areas', 'Areas', 'areas'], ['#/toolbox', 'Toolbox', 'toolbox'],
-  ['#/check-in', 'Check-in', 'check-in'], ['#/reports', 'Reports', 'reports'], ['#/research', 'Research', 'research'], ['#/learn', 'Learn CBT', 'learn'],
+  ['#/today', 'Today', 'today'], ['#/path', 'My path', 'path'], ['#/explore', 'Explore', 'explore'], ['#/learn', 'Learn', 'learn'], ['#/reports', 'Progress', 'reports'],
 ];
 
 /* ---------------- header / drawer / footer ---------------- */
@@ -60,12 +68,13 @@ function renderDrawer() {
     <div class="split"><strong>Menu</strong><button class="icon-btn" data-close-menu aria-label="Close menu">${icon('x')}</button></div>
     <nav aria-label="Mobile">
       <a href="#/">${icon('home')} Home</a>
-      ${NAV.map(([h, l, s]) => html`<a href="${h}" data-nav="${s}">${icon({ today: 'sun', course: 'target', areas: 'map', toolbox: 'tool', 'check-in': 'clipboard', journal: 'notebook', reports: 'chart', research: 'flask', learn: 'book' }[s])} ${l}</a>`)}
-      <a href="#/programs">${icon('flag')} Programmes</a>
-      <a href="#/journal">${icon('notebook')} Journal</a>
-      <a href="#/standards">${icon('shield')} Clinical standards</a>
-      <a href="#/mood">${icon('smile')} Mood log</a><a href="#/plan">${icon('calendar')} My plan</a><a href="#/settings">${icon('gear')} Settings & backup</a>
-      <div class="group-label">Areas</div>
+      ${NAV.map(([h, l, s]) => html`<a href="${h}" data-nav="${s}">${icon(NAV_ICON[s])} ${l}</a>`)}
+      <a href="#/start">${icon('sparkle')} Find my path</a>
+      <div class="group-label">More</div>
+      <a href="#/course">${icon('target')} CBT courses</a><a href="#/programs">${icon('calendar')} Programmes</a><a href="#/toolbox">${icon('leaf')} Quick tools</a>
+      <a href="#/check-in">${icon('clipboard')} Check-ins</a><a href="#/journal">${icon('notebook')} Journal</a><a href="#/mood">${icon('smile')} Mood log</a><a href="#/plan">${icon('list')} My plan</a>
+      <a href="#/research">${icon('flask')} Research library</a><a href="#/standards">${icon('shield')} Clinical standards</a><a href="#/settings">${icon('gear')} Settings & backup</a>
+      <div class="group-label">Topics</div>
       ${AREAS.map((a) => html`<a href="#/area/${a.id}" style="--area:${areaColor(a.id)}"><span class="area-dot"></span> ${a.name}</a>`)}
     </nav></div>`);
   document.body.append(d);
@@ -84,7 +93,7 @@ function renderFooter() {
         <p style="margin-top:10px">Free, private CBT exercises explained in plain language and backed by ${research.length} verified research papers. Everything you enter stays in this browser.</p>
         <p class="small faint">An educational self-help resource, not a diagnosis or a substitute for professional care. In an emergency call your local emergency number.</p></div>
       <div><h2 class="foot-h">Areas</h2><ul>${AREAS.map((a) => html`<li><a href="#/area/${a.id}">${a.name}</a></li>`)}</ul></div>
-      <div><h2 class="foot-h">Your tools</h2><ul><li><a href="#/today">Today</a></li><li><a href="#/course">CBT course</a></li><li><a href="#/programs">Programmes</a></li><li><a href="#/check-in">Check-ins</a></li><li><a href="#/mood">Mood log</a></li><li><a href="#/plan">My plan</a></li><li><a href="#/journal">Journal</a></li><li><a href="#/reports">Reports</a></li><li><a href="#/toolbox">Toolbox</a></li></ul></div>
+      <div><h2 class="foot-h">Your tools</h2><ul><li><a href="#/start">Find my path</a></li><li><a href="#/today">Today</a></li><li><a href="#/explore">Explore</a></li><li><a href="#/course">CBT courses</a></li><li><a href="#/programs">Programmes</a></li><li><a href="#/check-in">Check-ins</a></li><li><a href="#/reports">Your progress</a></li></ul></div>
       <div><h2 class="foot-h">About</h2><ul><li><a href="#/learn">What is CBT?</a></li><li><a href="#/research">Research library</a></li><li><a href="#/standards">Clinical standards</a></li><li><a href="#/about">Methodology</a></li><li><a href="#/privacy">Privacy</a></li><li><a href="#/settings">Settings & backup</a></li><li><a href="#/help">Get help now</a></li></ul></div>
     </div>
     <div class="perf-line" aria-live="polite"><span data-perf="ready">Loading…</span><span data-perf="index"></span><span data-perf="local"></span><span>${icon('lock', 'icon')} 0 bytes of your data sent to any server</span><button type="button" data-open-live>What's happening? ${icon('pulse', 'icon')}</button></div>
@@ -187,6 +196,9 @@ function registerRoutes() {
   route('/today', todayView, { section: 'today' });
   route('/programs', programsView, { section: 'programs' });
   route('/programs/:id', programDetailView, { section: 'programs' });
+  route('/start', startView, { section: 'start' });
+  route('/path', pathView, { section: 'path' });
+  route('/explore', exploreView, { section: 'explore' });
   route('/course', courseView, { section: 'course' });
   route('/course/session', courseSessionView, { section: 'course' });
   route('/course/session/:n', courseSessionView, { section: 'course' });
@@ -212,8 +224,9 @@ function registerRoutes() {
   route('/about', aboutView, { section: 'about' });
   route('/404', notFoundView, { section: '404' });
   onRoute('after', (ctx) => {
-    const sec = ctx.section === 'area' || ctx.section === 'exercise' ? (ctx.section === 'area' ? 'areas' : '') : ctx.section;
+    const sec = NAV_FOR[ctx.section] || '';
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    refreshPathBar(ctx);
     if (ads.routeAllowed(ctx.section)) ads.activate($('#main'));
     closePalette();
   });
@@ -224,7 +237,7 @@ async function boot() {
   const bootStart = window.__bootStart ?? 0;
   perf.event('Downloaded & parsed app code', perf.now() - bootStart, `${EXERCISES.length} exercises · ${research.length} papers · ${ASSESSMENTS.length} questionnaires · ${AREAS.length} areas`);
   initInstall();
-  renderHeader(); renderFooter(); renderDrawer(); renderLivePanel();
+  renderHeader(); renderFooter(); renderDrawer(); renderLivePanel(); initPathBar();
   const msg = $('#boot-msg');
   if (msg) msg.textContent = 'Opening your private local database…';
   await store.init();
