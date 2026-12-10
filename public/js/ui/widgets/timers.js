@@ -4,7 +4,7 @@ import { icon } from '../../core/icons.js';
 import { fmtDuration } from '../../core/format.js';
 import { saveExercise } from '../save.js';
 
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => (document.documentElement.dataset.motion === 'reduced');
 let audioCtx;
 function chime(freq = 660, dur = 0.25) {
   try {

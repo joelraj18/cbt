@@ -14,9 +14,24 @@ A free, static web app that helps people work on seven areas of life with Cognit
 | **Sexual desire & intimacy** | Desire styles, brakes & accelerators, sensate focus, mindful body awareness, connection plan, intimacy thought record, desire diary, unwanted-urge trigger map |
 | **Impulsiveness** | Urge surfing (live urge-wave chart), STOP skill, chain analysis, pause rule, episodic future thinking, anger cool-down, HALT vulnerability check, pros & cons |
 
-**7 eight-session CBT courses · 59 interactive exercises · 8 guided programmes · 9 questionnaires (PHQ-9, GAD-7, WHO-5, a life impact check and 5 area check-ins) · 205 research references** (182 DOI-verified against Crossref; key numbers in 167 checked against their PubMed or OpenAlex abstracts).
+**7 eight-session CBT courses · 59 interactive exercises · 8 guided programmes · 9 questionnaires (PHQ-9, GAD-7, WHO-5, a life impact check and 5 area check-ins) · 14 thinking traps with 168 everyday examples · 772 self-talk lines · a private CBT companion chat · 221 research references** (198 DOI-verified against Crossref; abstracts for 182 retrieved from PubMed or OpenAlex to check key numbers).
 
 ### Highlights
+- **Find my path — a recommended path, one level at a time.** A short, kind set of questions (4–10, one per screen, every one skippable) recommends **one** path, with the reasons and the research behind it. The questions use the validated PHQ-2 and GAD-2, a kind safety question and questions about everyday impact, time and preferences. You can also describe how you feel in your own words; this is read on your device and never stored. Paths come in four kinds:
+  - a **gentle start** for hard days (six levels of 5 minutes or less);
+  - a **quick start** (six levels leading into a programme);
+  - an **8-session CBT course**;
+  - a **daily programme**.
+
+  Your path follows you: a slim **path bar** on every page shows *Level 2 of 6* with the next step one tap away, and levels tick themselves off when you save the exercise or check-in they ask for. Anyone at risk sees support and crisis lines first.
+- **CBT companion — a private chatbot (`#/chat`).** Talk things through and practise CBT in a conversation. A floating *Talk it through* button opens it from any page.
+  - **Guide mode** works on every device with no download. It walks you through a **thought record** (and saves it to your records), the **worry tree**, **small steps** (behavioural activation) and **self-compassion**; spots thinking traps and shows an example with a kinder reply; offers a breathing pacer; and answers questions from the site's guide, always showing the source.
+  - **Optional on-device AI.** Choose a small, balanced or larger open model (Qwen, 0.3–2.3 GB) and it runs *inside your browser* with [WebLLM](https://github.com/mlc-ai/web-llm) and WebGPU. Nothing you type leaves your device; the model downloads once and then works offline.
+  - **Your CBT library.** Links to free, respected CBT workbooks (Centre for Clinical Interventions, NHS inform, CNTW, Every Mind Matters, Get Self Help, Living Life to the Full, Anxiety Canada). Download a PDF and add it: it is read on your device with pdf.js and the companion can answer from it, citing the page. Workbooks are linked, never copied into the site.
+  - **Safety first.** Crisis words always get crisis help, even halfway through an exercise or with the AI on; the guided exercises and buttons always stay rule-based. Messages are kept on this device, left out of backups and cleared with *New chat*.
+- **Thinking traps (`#/traps`).** All 14 cognitive distortions with 168 everyday examples across work, study, relationships, health, money and more. Turn a card over for a balanced reply. Also: questions to ask, lines to answer each trap, a private *check a thought* helper and *spot the trap* practice.
+- **Things to say to yourself (`#/lines`).** 772 short, believable self-talk lines for every topic, hard moment, exercise, page and thinking trap. Save favourites, copy, shuffle, or switch to "you" or your first name (distanced self-talk).
+- **Colourful, calm and accessible.** A bright, happy palette with gentle motion: animated hero art, scroll reveals, flip cards, celebrations when you finish something and smooth page transitions. *Settings → Motion* offers Auto, Lively or Calm, and reduced-motion preferences are always respected. One clear next step per screen, a 5-item menu and three "doors" on the home page (*I'm having a hard time · I want to work on something · I'm curious about CBT*). It meets WCAG 2.2 AA in light and dark.
 - **A CBT course structured the way psychologists deliver it.** Each of the 7 courses runs to 8 weekly sessions:
   1. An assessment with standard questionnaires, a safety and suitability screen, and a recommended level of support based on NICE stepped care.
   2. A personal **CBT map** (case formulation) and measurable goals.
@@ -25,7 +40,7 @@ A free, static web app that helps people work on seven areas of life with Cognit
 
   Every session follows the elements psychologists rate in CBT sessions (Cognitive Therapy Scale–Revised). Scores are tracked with NHS Talking Therapies reliable-change rules, and "not on track" alerts suggest stepping up to a professional. A printable **clinician summary** can be shared with a doctor or therapist.
 - **Honest clinical standards.** The `#/standards` page maps the course to the CBT competence framework, NICE, NHS Talking Therapies and APA guidance, rates its own coverage (including its limits), and shows the independent-review status. It never claims endorsement. Psychologists can review it with [`docs/CLINICAL-REVIEW.md`](docs/CLINICAL-REVIEW.md).
-- **A daily CBT routine.** The **Today** page (the app's start page) takes 10–15 minutes: a 30-second check-in, practice picked for you with the reason and the study behind it, a skill of the day, and an evening reflection. It tracks streaks and a weekly goal and welcomes you back after a gap ("never miss twice"). Daily reminders go to your own calendar, and the site installs as an app.
+- **A daily CBT routine.** The **Today** page takes 10–15 minutes and shows your path at the top: a 30-second check-in, practice picked for you with the reason and the study behind it, a skill of the day, and an evening reflection. It tracks streaks and a weekly goal and welcomes you back after a gap ("never miss twice"). Daily reminders go to your own calendar, and the site installs as an app.
 - **Guided programmes.** A 28-day *CBT Foundations* programme and seven 14-day programmes (Mood Lift, Calm, Focus, Build Better Habits, Take Back Your Time, Desire & Connection, Urge Control). One lesson and one task a day; each day unlocks the next calendar day and ticks itself off when you finish the exercise. Each programme starts and ends with a check-in so you can see what changed.
 - **Plain language first.** Every area and exercise opens with "In simple words" and an everyday worked example; an interactive *thought → feeling → body → behaviour* cycle shows how problems keep going and how CBT breaks the loop. The research is one click deeper.
 - **Honest evidence labels.** Each exercise is graded A (strong) → D (practice-based) and links to the studies behind it, with sample sizes and effect sizes.
@@ -119,6 +134,8 @@ After deploying, set `SITE.url` in `public/js/config.js` to your domain and run 
 
 **Why it works on any static host:** routing uses URL hashes (`#/area/anxiety`), so no server rewrites are needed; search, storage, reports and exports all run in the browser. `public/_headers` sets security headers (Cloudflare Pages reads it automatically).
 
+**The companion's optional AI** needs no server either. The strict Content-Security-Policy allows exactly what it needs and nothing more: `'wasm-unsafe-eval'` (to compile WebAssembly — JavaScript `eval` stays blocked) and downloads from `huggingface.co`, `*.hf.co` and `raw.githubusercontent.com` (the model files). The large libraries in `public/vendor/` are loaded only when someone uses the AI or adds a PDF; they are not precached, and the service worker keeps them across app updates.
+
 ---
 
 ## Enable Google AdSense
@@ -154,20 +171,27 @@ public/                 ← the deployable site (Cloudflare Pages output directo
   js/app.js             boot sequence, header/nav, search palette, live activity panel
   js/config.js          site name + Google AdSense settings
   js/core/              router (hash), IndexedDB store, safe HTML templating, perf log, icons
-  js/lib/               search engine, stemmer, charts (SVG), stats, report engine, daily coach, CBT course engine (therapy.js), .ics, crypto, backup sanitiser, install prompt, ads
-  js/ui/                form/wizard engine, cycle diagram, shared components, 10 interactive widgets
-  js/views/             pages: today, CBT course (hub, sessions, notes, clinician summary), clinical standards, programmes, home, areas, exercise, check-ins, mood, plan, journal, reports, research, search, toolbox, learn, help, settings…
-  js/data/              areas, 7 CBT courses, 59 exercises, 8 programmes, daily skills, questionnaires, 205 research references, learning content, crisis lines
+  js/lib/               search engine, stemmer, charts (SVG), stats, report engine, daily coach, paths and Find my path (paths.js), CBT course engine (therapy.js), thinking-trap detector (traps.js), self-talk (selftalk.js), companion guide (chat.js), its knowledge search (knowledge.js), on-device AI wrapper (llm.js), PDF reader (pdf.js), .ics, crypto, backup sanitiser, install prompt, ads
+  js/workers/           the on-device AI worker
+  js/ui/                form/wizard engine, cycle diagram, shared components, path bar, 10 interactive widgets
+  js/views/             pages: home, Find my path (start), my path, explore, today, CBT course (hub, sessions, notes, clinician summary), clinical standards, programmes, home, areas, exercise, check-ins, mood, plan, journal, reports, research, search, toolbox, learn, help, settings…
+  js/data/              areas, Find-my-path questions and word lists, 7 CBT courses, 59 exercises, 8 programmes, daily skills, questionnaires, 221 research references, learning content, thinking traps, self-talk lines, companion resources and prompt, crisis lines
+  fonts/                Fraunces display font (self-hosted, SIL OFL 1.1)
+  vendor/               WebLLM 0.2.89 and pdf.js 6.5.438, unmodified, with their licences (loaded only when used; not precached)
   sw.js · manifest.webmanifest · _headers · ads.txt · robots.txt · sitemap.xml · icons/
 scripts/                dev server, build (sw precache, CSP, sitemap), citation verifier
 tests/                  node:test unit tests + optional Playwright e2e flows
 docs/REPORT.md          project report: plan, research method, evidence summary, QA results
 docs/AUDIT.md           site audit (accessibility, security, mobile, bugs, UX) and the daily-practice upgrade
 docs/CLINICAL-REVIEW.md review kit and sign-off form for psychologists
+docs/UI-AUDIT.md       UI audits, before/after metrics, the Find-my-path design and the CBT companion's design
 ```
 
 ## Credits & licences
 - PHQ-9 and GAD-7: developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and colleagues, with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.
 - WHO-5 Well-Being Index © Psychiatric Research Unit, WHO Collaborating Centre in Mental Health — free to use.
 - Research metadata from Crossref, PubMed and OpenAlex; plain-language summaries are original.
+- Fraunces typeface © The Fraunces Project Authors, SIL Open Font License 1.1 (`public/fonts/Fraunces-OFL.txt`).
+- [WebLLM](https://github.com/mlc-ai/web-llm) © MLC contributors and [pdf.js](https://github.com/mozilla/pdf.js) © Mozilla, both Apache License 2.0 (licence files in `public/vendor/`). The optional AI models (Qwen2.5 and Qwen3 by Alibaba Cloud, Apache 2.0, compiled by MLC) are downloaded by the visitor's browser from Hugging Face; they are not part of this repository.
+- The CBT workbooks in the companion's library are linked to their publishers' own pages and are not redistributed.
 - Code: MIT licence.

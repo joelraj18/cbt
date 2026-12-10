@@ -42,7 +42,7 @@ export function cycleBlock(cycles, { id = 'cycle', intro = '' } = {}) {
   const first = cycles[0];
   return html`<section class="card" data-cycle-root="${id}">
     ${intro ? html`<p class="muted">${raw(intro)}</p>` : ''}
-    ${cycles.length > 1 ? html`<div class="options" role="group" aria-label="Choose an example" style="margin-bottom:14px">${cycles.map((c, i) => html`<button type="button" class="chip" data-cycle-pick="${i}" aria-pressed="${i === 0}">${c.name}</button>`)}</div>` : ''}
+    ${cycles.length > 1 ? html`<div class="options" role="group" aria-label="Choose an example" style="margin-bottom:14px">${cycles.map((c, i) => html`<button type="button" class="chip" data-cycle-pick="${i}" aria-pressed="${String(i === 0)}">${c.name}</button>`)}</div>` : ''}
     <div class="split" style="margin-bottom:12px"><h3 style="margin:0" data-cycle-title>${first.title}</h3>
       <div class="toggle-row" role="group" aria-label="Show cycle"><button type="button" data-cycle-mode="worse" aria-pressed="true">${icon('cycle')} Stuck in the cycle</button><button type="button" data-cycle-mode="better" aria-pressed="false">${icon('sparkle')} Breaking it with CBT</button></div></div>
     <div class="cycle-wrap"><div data-cycle-svg>${raw(svg('worse'))}</div><div class="cycle-text" data-cycle-text aria-live="polite">${steps(first, 'worse')}</div></div>

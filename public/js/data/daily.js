@@ -4,7 +4,7 @@ import { THINKING_TRAPS, GLOSSARY, EVIDENCE_POINTS } from './learn.js';
 import { AREAS } from './areas.js';
 
 function build() {
-  const traps = THINKING_TRAPS.map((t) => ({ kind: 'Thinking trap', title: t.name, text: `${t.simple} For example: ${t.example}`, tip: `Ask yourself: ${t.question}`, href: '#/learn?s=traps' }));
+  const traps = THINKING_TRAPS.map((t) => ({ kind: 'Thinking trap', title: t.name, text: `${t.simple} For example: ${t.example}`, tip: `Ask yourself: ${t.question}`, href: `#/traps?t=${t.id}` }));
   const myths = AREAS.flatMap((a) => a.myths.map((m) => ({ kind: 'Myth vs fact', title: `“${m.myth}”`, text: m.fact, ref: m.ref, href: `#/area/${a.id}`, area: a.id })));
   const facts = AREAS.flatMap((a) => a.facts.map((f) => ({ kind: 'Did you know?', title: a.name, text: f.text, ref: f.ref, href: `#/area/${a.id}`, area: a.id })));
   const words = GLOSSARY.map((g) => ({ kind: 'CBT word of the day', title: g.term, text: g.def, href: '#/learn?s=glossary' }));

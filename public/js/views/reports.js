@@ -9,11 +9,13 @@ import { reportSteps } from '../lib/report.js';
 import { lineChart, barChart, heatmap } from '../lib/charts.js';
 import { pageHead, cite, statTile, REF_BY_ID, fullCitation, crisisCallout } from '../ui/components.js';
 import { SITE } from '../config.js';
+import { sectionTalk } from '../ui/selftalk.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function reportsView({ query }) {
   const days = query.days === 'all' ? null : Number(query.days || 30);
+  const talk = await sectionTalk('progress');
   const body = html`<div class="container">${pageHead({ title: 'Progress report', lede: 'Your entries turned into charts, reliable-change results and research-backed insights. Generated entirely on this device.' })}
     <div class="card flat no-print" style="margin-bottom:18px"><div class="cluster">
       <label for="rp-days" class="small">Period</label><select id="rp-days" style="width:auto">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time']].map(([v, l]) => html`<option value="${v}" ${String(days ?? 'all') === v ? raw('selected') : ''}>${l}</option>`)}</select>
@@ -23,12 +25,16 @@ export async function reportsView({ query }) {
     </div></div>
     <section class="card no-print" data-pipe-card style="margin-bottom:18px"><div class="split"><h2 style="font-size:1.1rem;margin:0">${icon('pulse')} Generating your report</h2><span class="small faint" data-total></span></div>
       <ol class="pipeline" data-pipe style="margin-top:12px"></ol><p class="small faint" style="margin:10px 0 0">Times are real computation times measured in your browser; the steps are revealed one by one so you can follow along.</p></section>
-    <div data-report></div></div>`;
+    <div data-report></div><div class="no-print">${talk}</div></div>`;
 
   const mount = (root) => {
     const stops = [];
     let lastData = null;
+    // Each run gets a number; a run stops if a newer one started or the page was left while it was animating.
+    let runId = 0, alive = true;
     const run = async () => {
+      const me = ++runId;
+      const stale = () => !alive || me !== runId;
       stops.splice(0).forEach((f) => f());
       const d = root.querySelector('#rp-days').value;
       const dd = d === 'all' ? null : Number(d);
@@ -36,13 +42,14 @@ export async function reportsView({ query }) {
       const pipe = root.querySelector('[data-pipe]');
       pipe.innerHTML = String(html`${steps.map((s, i) => html`<li data-step="${i}"><span class="st"></span><span>${s.label} <span class="faint small" data-det></span></span><span class="ms"></span></li>`)}<li data-step="render"><span class="st"></span><span>Drawing charts and writing the report</span><span class="ms"></span></li>`);
       root.querySelector('[data-report]').style.opacity = '0.45';
-      const slow = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const slow = !(document.documentElement.dataset.motion === 'reduced');
       const wall0 = perf.now();
       let compute = 0;
       for (let i = 0; i < steps.length; i++) {
         const li = pipe.querySelector(`[data-step="${i}"]`);
         li.className = 'running';
         if (slow) await wait(110);
+        if (stale()) return;
         const t0 = perf.now();
         const detail = steps[i].run();
         const ms = perf.now() - t0;
@@ -55,6 +62,7 @@ export async function reportsView({ query }) {
       const li = pipe.querySelector('[data-step="render"]');
       li.className = 'running';
       if (slow) await wait(110);
+      if (stale()) return;
       const t0 = perf.now();
       renderReport(root.querySelector('[data-report]'), ctx, dd, stops);
       const rms = perf.now() - t0;
@@ -81,7 +89,7 @@ export async function reportsView({ query }) {
       }),
     ];
     run();
-    return () => { offs.forEach((f) => f()); stops.forEach((f) => f()); };
+    return () => { alive = false; offs.forEach((f) => f()); stops.forEach((f) => f()); };
   };
   return { title: 'Progress report', body, mount };
 }

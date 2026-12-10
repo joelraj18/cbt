@@ -40,6 +40,9 @@ export function go(path, query, { replace = false, keepScroll = false } = {}) {
   if (replace) { history.replaceState(null, '', h); render(); } else if (location.hash === h) render(); else location.hash = h;
 }
 export const onRoute = (when, fn) => hooks[when].push(fn);
+let transition = (update) => update();
+/** Wrap the page swap (e.g. in a View Transition). */
+export const setTransition = (fn) => { transition = fn; };
 export const currentRoute = () => current;
 
 export async function render() {
@@ -58,7 +61,7 @@ export async function render() {
     console.error(err);
     out = { title: 'Something went wrong', body: `<div class="container"><div class="callout warn"><p><strong>Sorry — this page failed to load.</strong></p><p class="small">${String(err && err.message || err).replace(/</g, '&lt;')}</p><p><a href="#/">Go to the home page</a></p></div></div>` };
   }
-  outlet.innerHTML = String(out.body ?? '');
+  await transition(() => { outlet.innerHTML = String(out.body ?? ''); });
   document.title = out.title ? `${out.title} · CBT Toolkit` : 'CBT Toolkit — evidence-based CBT exercises';
   if (out.mount) { try { cleanup = await out.mount(outlet, ctx) || null; } catch (err) { console.error(err); } }
   current = ctx;

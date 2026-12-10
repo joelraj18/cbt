@@ -1,5 +1,6 @@
 import { html, raw, esc, on, toast, confirmDialog, download } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { celebrateFrom } from '../ui/motion.js';
 import { store } from '../core/store.js';
 import { perf } from '../core/perf.js';
 import { fmtDateTime, relTime, fmtNum, fmtDuration } from '../core/format.js';
@@ -12,6 +13,16 @@ import { lineChart, barChart } from '../lib/charts.js';
 import { buildICS } from '../lib/ics.js';
 import { WIDGETS } from '../ui/widgets/index.js';
 import { THINKING_TRAPS } from '../data/learn.js';
+import { allExamples } from '../lib/traps.js';
+import { exerciseLines } from '../lib/selftalk.js';
+import { getSelfTalk, sayThisCard } from '../ui/selftalk.js';
+
+let ST = { favs: [], name: '', useName: false };
+// Exercises that work on thoughts point to the thinking-traps examples.
+const THOUGHT_EX = new Set(['thought-record', 'thinking-traps', 'decatastrophizing', 'procrastination-thoughts', 'sexual-thought-record']);
+const trapsCard = (ex) => (THOUGHT_EX.has(ex.id) ? html`<div class="card flat say-card"><h3>${icon('notebook')} Which trap is it?</h3>
+  <p class="small" style="margin:6px 0 10px">See ${allExamples().length} everyday examples of the ${THINKING_TRAPS.length} thinking traps, each with a kinder, balanced reply.</p>
+  <a class="arrow-link small" href="#/traps"><span>Open thinking traps</span>${icon('arrow')}</a></div>` : '');
 
 const TRAP_NAME = Object.fromEntries(THINKING_TRAPS.map((t) => [t.id, t.name]));
 
@@ -19,6 +30,7 @@ export async function exerciseView({ params, query }) {
   const ex = EXERCISE_BY_ID[params.id];
   if (!ex) return notFoundPage('Exercise', '#/areas', 'Browse areas');
   const area = AREA_BY_ID[ex.area];
+  ST = await getSelfTalk();
   const entries = store.query({ type: ex.id });
   const tab = query.tab || (query.edit || entries.length || ex.tool || ex.widget ? 'do' : 'guide');
   const tabs = [['do', ex.tool ? 'Use the tool' : 'Do it'], ['guide', 'How it works'], ['science', 'The science'], ...(ex.tool ? [] : [['history', 'My history']])];
@@ -29,7 +41,7 @@ export async function exerciseView({ params, query }) {
     <div class="meta" style="margin:-8px 0 18px">${levelBadge(ex.level)}<span>${icon('timer')} ~${ex.minutes} min</span><span>${icon('activity')} ${ex.difficulty}</span><span>${icon('calendar')} ${ex.frequency}</span>${[ex.area, ...(ex.also || [])].map((a) => areaChip(a))}</div>
     <div class="callout simple" style="margin-bottom:20px"><div class="callout-title">${icon('info')} In simple words</div><p>${ex.simple}</p></div>
     ${ex.area === 'depression' && ['thought-record', 'self-compassion-break'].includes(ex.id) ? html`<p class="small muted">If you are having thoughts of harming yourself, please <a href="#/help">get support now</a>.</p>` : ''}
-    <div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${k === 'history' && entries.length ? html`<span class="count">${entries.length}</span>` : ''}</button>`)}</div>
+    <div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button class="tab" role="tab" data-tab="${k}" aria-selected="${String(k === tab)}">${l}${k === 'history' && entries.length ? html`<span class="count">${entries.length}</span>` : ''}</button>`)}</div>
     <div data-panel></div>
     <section class="section"><h2>Related exercises</h2><div class="grid" style="--min:240px">${exercisesForArea(ex.area).filter((e) => e.id !== ex.id).slice(0, 4).map((e) => html`<a class="card card-link" href="#/exercise/${e.id}" ${areaStyle(e.area)}>${levelBadge(e.level)}<h3 style="margin-top:8px;font-size:1rem">${e.title}</h3><p class="small muted" style="margin:0">${e.tagline}</p></a>`)}</div></section>
   </div>`;
@@ -74,6 +86,8 @@ function renderGuide(panel, ex, show) {
     </div>
     <aside class="stack">
       <div class="card flat"><h3>${icon('check')} Tips</h3><ul class="ticks small">${(ex.tips || []).map((t) => html`<li>${t}</li>`)}</ul></div>
+      ${sayThisCard(exerciseLines(ex.id, ex.area), ST, { href: `#/lines?area=${ex.area}` })}
+      ${trapsCard(ex)}
       ${ex.pitfalls?.length ? html`<div class="card flat"><h3>${icon('alert')} Common pitfalls</h3><ul class="small">${ex.pitfalls.map((t) => html`<li>${t}</li>`)}</ul></div>` : ''}
       <div class="card flat"><h3>${icon('flask')} Evidence</h3>${levelBadge(ex.level)}<p class="small muted" style="margin-top:8px">${LEVELS[ex.level].desc}</p><button class="btn small ghost" data-go-sci>See the studies →</button></div>
     </aside></div>`);
@@ -95,6 +109,8 @@ function renderDo(panel, ex, query, show) {
   panel.innerHTML = String(html`<div class="grid-2 wide-left"><div><div data-widget></div><div data-form></div><div data-result></div></div>
     <aside class="stack">${ex.example ? html`<details class="more" ${ex.tool ? raw('open') : ''}><summary>See an example</summary>${exampleBox(ex)}</details>` : ''}
       <details class="more"><summary>Steps at a glance</summary><ol class="steps-list small">${ex.steps.map((s) => html`<li>${s}</li>`)}</ol></details>
+      ${sayThisCard(exerciseLines(ex.id, ex.area), ST, { href: `#/lines?area=${ex.area}` })}
+      ${trapsCard(ex)}
       <div class="small faint">${icon('lock', 'icon')} Saved only in this browser. Drafts autosave as you type.</div></aside></div>`);
   const widgetEl = panel.querySelector('[data-widget]');
   const formEl = panel.querySelector('[data-form]');
@@ -134,16 +150,21 @@ function showResult(el, ex, rec, show) {
   const events = ex.calendar ? ex.calendar(rec.data) : [];
   const count = store.query({ type: ex.id }).length;
   const fromCourse = /[?&]from=course\b/.test(location.hash);
+  const fromPath = /[?&]from=path\b/.test(location.hash);
   el.innerHTML = String(html`<div class="card" style="border-color:var(--good)">
     <div class="callout good"><div class="callout-title">${icon('check')} Saved — nice work.</div><p style="margin:0">That's entry #${count} for this exercise. It is stored only on this device.</p></div>
+    ${sayThisCard(exerciseLines(ex.id, ex.area).slice(-1), ST, { title: 'A line to take with you', href: '', cls: 'say-this' })}
     ${lines.length ? html`<ul class="ticks" style="margin-top:14px">${lines.map((l) => html`<li>${l}</li>`)}</ul>` : ''}
     <div class="cluster" style="margin-top:14px">
       ${events.length ? html`<button class="btn soft" data-ics>${icon('calendar')} Add to calendar (${events.length})</button>` : ''}
-      ${fromCourse ? html`<a class="btn primary" href="#/course/session">${icon('back')} Back to your session</a><a class="btn" href="#/today">${icon('sun')} Today</a>` : html`<a class="btn primary" href="#/today">${icon('sun')} Back to Today</a>`}
+      ${fromCourse ? html`<a class="btn primary" href="#/course/session">${icon('back')} Back to your session</a><a class="btn" href="#/today">${icon('sun')} Today</a>`
+        : fromPath ? html`<a class="btn primary" href="#/path">${icon('flag')} Back to your path</a><a class="btn" href="#/today">${icon('sun')} Today</a>`
+        : html`<a class="btn primary" href="#/today">${icon('sun')} Back to Today</a>`}
       <button class="btn" data-again>${icon('plus')} New entry</button>
       <button class="btn ghost" data-hist>${icon('chart')} See my history</button>
       <a class="btn ghost" href="#/reports">${icon('activity')} Progress report</a>
     </div></div>`);
+  celebrateFrom(el.querySelector('.callout-title'), { count: 80 });
   el.querySelector('[data-again]')?.addEventListener('click', () => show('do', { edit: undefined }));
   el.querySelector('[data-hist]')?.addEventListener('click', () => show('history'));
   el.querySelector('[data-ics]')?.addEventListener('click', () => { download(`${ex.id}.ics`, buildICS(events), 'text/calendar'); toast('Calendar file downloaded — open it to add the reminder.'); });

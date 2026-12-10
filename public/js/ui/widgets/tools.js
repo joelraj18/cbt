@@ -16,7 +16,7 @@ export function ladder(el) {
   function render() {
     const L = ladders.find((l) => l.id === current);
     el.innerHTML = String(html`<div class="card">
-      <div class="split"><div class="cluster">${ladders.map((l) => html`<button class="chip" data-pick="${l.id}" aria-pressed="${l.id === current}">${l.name}</button>`)}<button class="chip" data-new>${icon('plus')} New ladder</button></div></div>
+      <div class="split"><div class="cluster">${ladders.map((l) => html`<button class="chip" data-pick="${l.id}" aria-pressed="${String(l.id === current)}">${l.name}</button>`)}<button class="chip" data-new>${icon('plus')} New ladder</button></div></div>
       ${!L ? html`<div class="empty" style="margin-top:14px"><h3>Start your first fear ladder</h3><p>Name the fear you want to work on, e.g. "Speaking in groups" or "Driving on motorways".</p><button class="btn primary" data-new>${icon('plus')} Create a ladder</button></div>` : html`
         <h3 style="margin:16px 0 4px">${L.name}</h3><p class="small muted">Steps sorted from easiest (bottom) to hardest (top). Practise each step several times before moving up.</p>
         <form class="cluster" data-add style="align-items:flex-end;margin:12px 0"><div style="flex:1 1 240px"><label class="label small" for="ld-text">New step</label><input id="ld-text" type="text" placeholder="e.g. Ask a colleague a question" required></div>
@@ -138,7 +138,7 @@ export function habits(el) {
       ${list.length ? html`<div class="card"><div class="table-wrap"><div class="habit-grid" style="min-width:560px">
         <div class="habit-row"><span></span>${days.map((d) => html`<span class="habit-head">${fmtDate(d, { weekday: 'narrow' })}<br>${d.getDate()}</span>`)}<span class="habit-head">Streak</span></div>
         ${list.map((h) => html`<div class="habit-row"><span class="small"><strong>${h.name}</strong>${h.anchor ? html`<br><span class="faint">after I ${h.anchor}</span>` : ''}</span>
-          ${days.map((d) => { const k = dayKey(d); return html`<button class="habit-cell ${h.log[k] ? 'on' : ''} ${k === dayKey(today) ? 'today' : ''}" data-tog="${h.id}" data-day="${k}" aria-pressed="${!!h.log[k]}" aria-label="${h.name} on ${fmtDate(d)}"></button>`; })}
+          ${days.map((d) => { const k = dayKey(d); return html`<button class="habit-cell ${h.log[k] ? 'on' : ''} ${k === dayKey(today) ? 'today' : ''}" data-tog="${h.id}" data-day="${k}" aria-pressed="${String(!!h.log[k])}" aria-label="${h.name} on ${fmtDate(d)}"></button>`; })}
           <span class="small num" style="text-align:center"><strong>${streak(h)}</strong></span></div>`)}</div></div>
         <div class="stack" style="--gap:14px;margin-top:16px">${list.map((h) => { const t = total(h), miss = !h.log[dayKey(addDays(today, -1))] && !h.log[dayKey(today)] && daysBetween(h.created, today) >= 1; return html`<div>
           <div class="split"><strong>${h.name}</strong><span class="small muted">${t} / 66 days · ${consistency(h)}% consistent (last 30 days)</span></div>

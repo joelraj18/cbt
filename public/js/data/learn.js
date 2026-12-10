@@ -94,6 +94,8 @@ export const THINKING_TRAPS = [
   { id: 'labelling', name: 'Labelling', simple: 'Putting a harsh label on yourself or others after one event.', example: '"I’m such an idiot."', question: 'Would I call a friend that for the same mistake? What did I actually do?' },
   { id: 'personalising', name: 'Personalising & blame', simple: 'Taking all the blame for things that had many causes — or putting all the blame on others.', example: '"The party was boring because of me."', question: 'What other factors played a part? How much is really mine?' },
   { id: 'magnifying', name: 'Magnifying / minimising', simple: 'Blowing up the bad, shrinking the good.', example: '"My mistake was huge; my success was luck."', question: 'How big will this seem in a week? A year?' },
+  { id: 'comparing', name: 'Compare and despair', simple: 'Measuring yourself against other people — usually their best side against your worst — and always coming up short.', example: '"Everyone my age has their life sorted except me."', question: 'Am I comparing my inside to their outside? What don’t I see about their life?' },
+  { id: 'permission', name: 'Permission-giving thoughts', simple: 'Good-sounding reasons to do the thing you planned not to: "just this once", "I deserve it", "I’ll start tomorrow".', example: '"I’ve had a hard day — I deserve to skip the gym."', question: 'Will future me be glad I listened to this thought?' },
 ];
 
 // Quiz items for the thinking-traps exercise: thought → correct trap id.
@@ -110,6 +112,8 @@ export const TRAP_QUIZ = [
   { thought: 'My chest feels tight. What if it’s a heart attack and I collapse alone?', answer: 'catastrophising', also: ['fortune-telling'] },
   { thought: 'The review had nine good points and one suggestion. The suggestion is all I can think about.', answer: 'mental-filter' },
   { thought: 'Anyone could have won that award; it’s no big deal. But my typo was unforgivable.', answer: 'magnifying', also: ['discounting'] },
+  { thought: 'Everyone on my feed is travelling the world while I’m stuck at home with nothing to show.', answer: 'comparing' },
+  { thought: 'I’ve been so good all week — I’ve earned a big spending spree.', answer: 'permission' },
 ];
 
 export const GLOSSARY = [

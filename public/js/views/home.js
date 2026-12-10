@@ -1,127 +1,134 @@
-import { html, raw, on, toast } from '../core/dom.js';
+// Home: one clear way in. New visitors get a single invitation ("Find my path") and three doors by
+// state of mind; returning visitors see their next step first. Everything else is one tap away in Explore.
+import { html, raw } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { store } from '../core/store.js';
-import { fmtNum, relTime, startOfWeek } from '../core/format.js';
-import { streaks } from '../lib/stats.js';
-import { AREAS, LEVELS } from '../data/areas.js';
-import { EXERCISES, EXERCISE_BY_ID } from '../data/exercises/index.js';
-import { research } from '../data/research.js';
-import { MISTAKE_CYCLE } from '../data/learn.js';
-import { ASSESSMENT_BY_ID, scoreAssessment } from '../data/assessments.js';
-import { areaStyle, adSlot, levelBadge, statTile } from '../ui/components.js';
-import { cycleBlock, mountCycles } from '../ui/cycle.js';
-import { describeRecord } from '../ui/records.js';
-import { dailyStats, todaysCheckin, todaysReflection, programProgress, recommend } from '../lib/coach.js';
 import { dayKey } from '../core/format.js';
+import { AREAS, areaColor } from '../data/areas.js';
+import { research } from '../data/research.js';
+import { adSlot } from '../ui/components.js';
+import { dailyStats, todaysCheckin, todaysReflection } from '../lib/coach.js';
 import { pref } from '../core/dom.js';
+import { syncPath, pathCard } from '../ui/pathbar.js';
+
+/** A bright illustration: a path that climbs through three levels to a flag, with a little walker on the way.
+ *  Decorative only; it holds still when motion is reduced and pauses while off screen. */
+function pathArt() {
+  const road = 'M40 330 C 120 330, 120 262, 190 258 S 300 236, 300 190 S 252 130, 318 112';
+  const rays = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    return `<line x1="${(335 + c * 34).toFixed(1)}" y1="${(88 + s * 34).toFixed(1)}" x2="${(335 + c * 46).toFixed(1)}" y2="${(88 + s * 46).toFixed(1)}"/>`;
+  }).join('');
+  const star = (x, y, k, fill, cls) => `<g transform="translate(${x} ${y}) scale(${k})"><path class="pa-spark ${cls}" d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8Z" fill="${fill}"/></g>`;
+  return `<svg viewBox="0 0 420 360" class="path-art" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="pa-sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--joy-sky-soft)"/><stop offset=".55" stop-color="var(--joy-lav-soft)"/><stop offset="1" stop-color="var(--joy-pink-soft)"/></linearGradient>
+      <linearGradient id="pa-road" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3ba4f0"/><stop offset=".5" stop-color="#8b7cf6"/><stop offset="1" stop-color="#f45fa4"/></linearGradient>
+    </defs>
+    <circle cx="250" cy="170" r="150" fill="url(#pa-sky)"/>
+    <g class="pa-rays" stroke="#ffc53d" stroke-width="4" stroke-linecap="round" opacity=".7">${rays}</g>
+    <circle class="pa-sun" cx="335" cy="88" r="25" fill="#ffc53d"/>
+    <g class="pa-cloud" fill="#ffffff" opacity=".92"><ellipse cx="150" cy="84" rx="36" ry="12"/><ellipse cx="166" cy="75" rx="20" ry="13"/><ellipse cx="140" cy="78" rx="14" ry="10"/></g>
+    <g class="pa-cloud c2" fill="#ffffff" opacity=".85"><ellipse cx="372" cy="168" rx="26" ry="9"/><ellipse cx="364" cy="161" rx="14" ry="9"/></g>
+    <path d="${road}" fill="none" stroke="url(#pa-road)" stroke-width="22" stroke-linecap="round" opacity=".75"/>
+    <path class="pa-dash" d="${road}" fill="none" stroke="var(--surface)" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>
+    <g class="pa-node n1"><circle cx="112" cy="304" r="16" fill="#2c5fd8" stroke="var(--surface)" stroke-width="3"/><text x="112" y="309" text-anchor="middle">1</text></g>
+    <g class="pa-node n2"><circle cx="214" cy="254" r="16" fill="#0f766e" stroke="var(--surface)" stroke-width="3"/><text x="214" y="259" text-anchor="middle">2</text></g>
+    <g class="pa-node n3"><circle cx="284" cy="172" r="16" fill="#be185d" stroke="var(--surface)" stroke-width="3"/><text x="284" y="177" text-anchor="middle">3</text></g>
+    <line x1="318" y1="112" x2="318" y2="58" stroke="var(--text-2)" stroke-width="3" stroke-linecap="round"/>
+    <path class="pa-flag" d="M320 58 L356 70 L320 84 Z" fill="#ff7a59"/>
+    <circle r="8" fill="#ffc53d" stroke="var(--surface)" stroke-width="3">
+      <animateMotion dur="10s" repeatCount="indefinite" path="${road}" keyPoints="0;1;1" keyTimes="0;.82;1" calcMode="linear"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.05;.9;1" dur="10s" repeatCount="indefinite"/>
+    </circle>
+    ${star(70, 120, 1.1, '#f45fa4', 's1')}${star(392, 236, 0.9, '#8b7cf6', 's2')}${star(236, 60, 0.8, '#2bc4a0', 's3')}${star(190, 330, 0.7, '#ffc53d', 's2')}
+  </svg>`;
+}
+
+function greeting(now) {
+  const h = now.getHours();
+  return h < 5 ? 'Hello' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 export async function homeView() {
   const all = store.all();
-  const has = all.length > 0;
-  const st = streaks(all.map((r) => r.createdAt));
-  const weekStart = startOfWeek(new Date()).toISOString();
-  const thisWeek = all.filter((r) => r.createdAt >= weekStart && r.kind !== 'mood').length;
-  const lastCheck = store.query({ kind: 'assessment' })[0];
-  const lastScore = lastCheck ? (() => { const a = ASSESSMENT_BY_ID[lastCheck.type]; const s = scoreAssessment(a, lastCheck.data.answers); return `${a.name}: ${s.score}${a.percent ? '%' : ''} (${s.band.label})`; })() : null;
-  const recent = store.all().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 4);
-  const cycles = [{ ...MISTAKE_CYCLE }, ...AREAS.map((a) => ({ id: a.id, name: a.short, ...a.cycle }))];
   const now = new Date();
-  const settings = (await store.kvGet('daily-settings', null)) || {};
-  const ds = dailyStats(all, now, settings.weeklyGoal || 5);
-  const ci = todaysCheckin(all, now), rf = todaysReflection(all, now);
-  const practised = all.some((r) => r.kind === 'exercise' && dayKey(r.createdAt) === dayKey(now));
-  const skillSeen = pref.get('skill-seen') === dayKey(now);
-  const stepsDone = [ci, practised, skillSeen, rf].filter(Boolean).length;
-  const prog = programProgress(await store.kvGet('program', null), all, now);
-  const next = has ? recommend({ records: all, now, plan: await store.kvGet('plan', null), programState: await store.kvGet('program', null), courseState: await store.kvGet('course', null), limit: 1 })[0] : null;
-  const todayCard = has ? html`<section class="card today-card-home" style="margin-top:8px"><div class="split">
-      <div><p class="eyebrow" style="margin:0">Your day · ${stepsDone} of 4 steps done</p><h2 style="margin:4px 0 6px">${stepsDone === 4 ? 'All done for today — well done.' : !ci ? 'Start with a 30-second check-in' : next ? `Up next — ${next.title}` : 'Keep going'}</h2>
-        <div class="meta"><span>${icon('bolt')} ${ds.streak}-day streak</span><span>${icon('calendar')} ${ds.weekPractice}/${ds.weeklyGoal} practice days this week</span>${prog && !prog.finished ? html`<span>${icon('map')} ${prog.program.name}: day ${prog.index + 1} of ${prog.program.days}</span>` : ''}</div></div>
-      <a class="btn primary" href="#/today">${icon('sun')} ${stepsDone ? 'Continue today' : 'Open today'} ${icon('arrow')}</a></div></section>` : '';
+  const prog = await syncPath({ announce: false });
+  const returning = all.length > 0 || !!prog;
 
-  const body = html`<div class="container">
-    ${todayCard}
-    <section class="hero"><div class="hero-card">
-      <p class="eyebrow">Cognitive Behavioural Therapy, made simple</p>
-      <h1>Small, proven steps to feel better and get more out of life.</h1>
-      <p class="lead">Practical CBT exercises for low mood, anxiety, procrastination, habits, time, intimacy and impulses — explained in plain words with everyday examples, and backed by ${research.length} research papers you can check yourself.</p>
-      <div class="cluster" style="margin-top:18px">
-        <a class="btn primary" href="#/today">${icon('sun')} Start your daily CBT</a>
-        <a class="btn" href="#/course">${icon('target')} Take the 8-session CBT course</a>
-        <a class="btn ghost" href="#/learn">${icon('book')} What is CBT? (3-minute read)</a>
-      </div>
-      <p class="small muted" style="margin:10px 0 0">Prefer something lighter? Try a <a href="#/programs">2–4 week guided programme</a>. Curious how it’s built? See the <a href="#/standards">clinical standards</a>.</p>
-      <div class="meta" style="margin-top:16px"><span>${icon('lock')} Private — saved only on this device</span><span>${icon('check')} ${EXERCISES.length} interactive exercises</span><span>${icon('flask')} ${research.length} verified studies</span><span>${icon('sparkle')} Free · no account</span></div>
-    </div></section>
+  const doors = html`<section class="section doors-section" aria-labelledby="h-doors">
+    <h2 class="h3 center" id="h-doors">Where would you like to start?</h2>
+    <div class="doors">
+      <a class="door" href="#/start?mode=gentle"><span class="door-icon" aria-hidden="true">${icon('leaf')}</span><strong>I’m having a hard time</strong><span>Gentle, tiny steps for today — and support if you need it.</span></a>
+      <a class="door" href="#/start"><span class="door-icon" aria-hidden="true">${icon('flag')}</span><strong>I want to work on something</strong><span>A few short questions, then a path made for you.</span></a>
+      <a class="door" href="#/learn"><span class="door-icon" aria-hidden="true">${icon('book')}</span><strong>I’m curious about CBT</strong><span>How it works, with everyday examples — 3 minutes.</span></a>
+    </div>
+    <p class="crisis-line">${icon('phone', 'icon')} In danger or thinking about suicide? <a href="#/help">Get help now</a></p>
+  </section>`;
 
-    <section class="section grid-2 wide-left">
-      <div class="card">
-        <h2 style="font-size:1.25rem">How are you feeling right now?</h2>
-        <p class="muted small">A 5-second mood check. Over time it becomes your mood chart.</p>
-        <div class="slider-wrap"><input type="range" min="0" max="10" value="5" id="quick-mood" aria-label="Mood from 0 (very low) to 10 (great)"><output id="quick-mood-out" style="font-size:1.6rem">5</output></div>
-        <div class="slider-labels"><span>0 · very low</span><span>10 · great</span></div>
-        <div class="cluster" style="margin-top:12px"><button class="btn primary" data-quick-save>${icon('check')} Save mood</button><a class="btn ghost" href="#/mood">Detailed log →</a></div>
-      </div>
-      <div class="card tint">
-        <h2 style="font-size:1.25rem">${has ? 'Your progress' : 'How it works'}</h2>
-        ${has ? html`<div class="stats" style="grid-template-columns:repeat(2,1fr)">
-            ${statTile('Entries this week', fmtNum(thisWeek))}
-            ${statTile('Day streak', fmtNum(st.current), `Longest ${st.longest}`)}
-          </div>
-          ${lastScore ? html`<p class="small" style="margin:12px 0 0">Last check-in — ${lastScore} · ${relTime(lastCheck.createdAt)}</p>` : html`<p class="small" style="margin:12px 0 0"><a href="#/check-in">Take a check-in</a> to measure your progress over time.</p>`}
-          <div class="cluster" style="margin-top:12px"><a class="btn small" href="#/reports">${icon('chart')} See report</a><a class="btn small ghost" href="#/plan">My plan</a></div>`
-        : html`<ol class="steps-list" style="margin:0"><li><strong>Check in</strong> — a quick questionnaire gives you a baseline.</li><li><strong>Pick an area</strong> and start with the two "Start here" exercises.</li><li><strong>Practise little and often</strong> — 10–15 minutes most days.</li><li><strong>Watch your progress</strong> in charts and reports.</li></ol>`}
-      </div>
-    </section>
+  const topics = html`<section class="section" aria-labelledby="h-topics">
+    <div class="section-head"><h2 class="h3" id="h-topics">${returning ? 'Explore a topic' : 'Or explore a topic'}</h2><a class="arrow-link" href="#/explore"><span>See everything</span>${icon('arrow')}</a></div>
+    <div class="topic-chips">${AREAS.map((a) => html`<a class="topic-chip" href="#/area/${a.id}" style="--area:${areaColor(a.id)}"><span class="area-dot" aria-hidden="true"></span>${a.name}</a>`)}</div>
+  </section>`;
 
-    <section class="section">
-      <div class="section-head"><h2>Choose an area to work on</h2><a href="#/areas">All areas →</a></div>
-      <div class="grid" style="--min:300px">${AREAS.map((a) => html`<article class="card area-card" ${areaStyle(a.id)}>
-        <div class="card-head"><span class="area-icon">${icon(a.icon)}</span><div><h3 style="margin:0"><a href="#/area/${a.id}" style="color:inherit;text-decoration:none">${a.name}</a></h3><p class="small muted" style="margin:2px 0 0">${a.tagline}</p></div></div>
-        <div class="small" style="margin-top:12px"><span class="faint">Start here:</span> ${a.startHere.map((id, i) => html`${i ? ' · ' : ''}<a href="#/exercise/${id}">${EXERCISE_BY_ID[id].title}</a>`)}</div>
-        <div class="card-foot"><a class="btn small soft" href="#/area/${a.id}">Explore ${icon('arrow')}</a><span class="small faint">${EXERCISES.filter((e) => e.area === a.id || (e.also || []).includes(a.id)).length} exercises</span></div>
-      </article>`)}</div>
-    </section>
+  const trust = html`<section class="section trust" aria-label="About CBT Toolkit">
+    <div class="trust-item"><span class="trust-icon" aria-hidden="true">${icon('lock')}</span><div><strong>Private by design</strong><p>No account and no tracking. What you write stays in this browser.</p><a href="#/privacy">How privacy works</a></div></div>
+    <div class="trust-item"><span class="trust-icon" aria-hidden="true">${icon('flask')}</span><div><strong>Built on evidence</strong><p>Every step links to the studies behind it — ${research.length} of them, all checked.</p><a href="#/research">See the research</a></div></div>
+    <div class="trust-item"><span class="trust-icon" aria-hidden="true">${icon('shield')}</span><div><strong>Honest about limits</strong><p>Self-help, not a replacement for therapy — with help close by when you need it.</p><a href="#/standards">Clinical standards</a></div></div>
+  </section>`;
 
-    <section class="section">
-      <div class="section-head"><h2>The CBT idea in one picture</h2><a href="#/learn">Read the plain-language guide →</a></div>
-      ${cycleBlock(cycles, { id: 'home', intro: 'What we <strong>think</strong> affects how we <strong>feel</strong> and what we <strong>do</strong> — and what we do feeds back into how we think. Pick an everyday example and switch between the stuck cycle and how CBT breaks it.' })}
-    </section>
-
-    ${adSlot('banner')}
-
-    ${recent.length ? html`<section class="section"><div class="section-head"><h2>Recent activity</h2><a href="#/journal">Open journal →</a></div>
-      <div class="card flat">${recent.map((r) => { const d = describeRecord(r); return html`<div class="entry"><div class="entry-head"><a class="entry-title" href="${d.url}">${d.title}</a><span class="small faint">${relTime(r.createdAt)}</span></div><div class="entry-body">${d.summary}</div></div>`; })}</div></section>` : ''}
-
-    <section class="section">
-      <div class="section-head"><h2>Quick tools for hard moments</h2><a href="#/toolbox">Toolbox →</a></div>
-      <div class="grid" style="--min:220px">${['paced-breathing', 'urge-surfing', 'focus-sprints', 'thought-record'].map((id) => { const ex = EXERCISE_BY_ID[id]; return html`<a class="card card-link" href="#/exercise/${id}?tab=do" ${areaStyle(ex.area)}><span class="area-icon">${icon({ 'paced-breathing': 'leaf', 'urge-surfing': 'wave', 'focus-sprints': 'timer', 'thought-record': 'edit' }[id])}</span><h3 style="margin-top:10px">${ex.title}</h3><p class="small muted" style="margin:0">${ex.tagline}</p></a>`; })}</div>
-    </section>
-
-    <section class="section grid-2">
-      <div class="card"><h2 style="font-size:1.25rem">${icon('flask')} Built on evidence — and honest about it</h2>
-        <p class="muted">Every exercise shows how strong its evidence is and links to the studies behind it. All ${research.filter((r) => r.doi).length} references with a DOI were matched against Crossref (the official DOI registry), and ${research.filter((r) => /abstract/i.test(r.verified || '')).length} were checked against their published abstracts on PubMed or OpenAlex. Books and official guidelines link to their publisher.</p>
-        <div class="stack" style="--gap:8px">${Object.entries(LEVELS).map(([k, v]) => html`<div class="cluster" style="--gap:10px">${levelBadge(k)}<span class="small muted">${v.desc}</span></div>`)}</div>
-        <p style="margin:14px 0 0"><a href="#/research">Browse the research library →</a></p></div>
-      <div class="card"><h2 style="font-size:1.25rem">${icon('lock')} Private by design</h2>
-        <ul class="ticks"><li>No accounts, no sign-up, no tracking of your entries.</li><li>Your exercises, check-ins and notes are stored only in this browser (IndexedDB).</li><li>Export an encrypted backup whenever you like; delete everything in one click.</li><li>Works offline once loaded.</li></ul>
-        <p style="margin:0"><a href="#/privacy">Read the privacy policy →</a></p></div>
-    </section>
-  </div>`;
-
-  return {
-    title: '', body,
-    mount(root) {
-      const offs = [mountCycles(root, { home: cycles })];
-      const r = root.querySelector('#quick-mood'), o = root.querySelector('#quick-mood-out');
-      r.addEventListener('input', () => { o.textContent = r.value; });
-      offs.push(on(root, 'click', '[data-quick-save]', async (e, b) => {
-        b.disabled = true;
-        await store.add({ kind: 'mood', type: 'mood', data: { mood: Number(r.value) }, metrics: { mood: Number(r.value) } });
-        toast(`Mood ${r.value}/10 saved on this device.`, { action: 'Add details', onAction: () => { location.hash = '#/mood'; } });
-        b.disabled = false; b.innerHTML = String(html`${icon('check')} Saved`);
-      }));
-      return () => offs.forEach((f) => f());
-    },
-  };
+  let body;
+  if (!returning) {
+    body = html`<div class="container">
+      <section class="hero welcome">
+        <div class="hero-blobs anim-zone" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div class="welcome-text">
+          <p class="eyebrow sparkle">${icon('sparkle')} Cognitive behavioural therapy, made simple</p>
+          <h1 class="display"><span class="sr-only">Feel better, one small step at a time.</span><span aria-hidden="true">Feel <span class="rotator" data-words="better,|calmer,|braver,|lighter,|stronger,">better,</span><span class="h1-rest">one small step at a time.</span></span></h1>
+          <p class="lead">Answer a few gentle questions and get your own path of proven CBT steps — explained in plain words, and private to you.</p>
+          <div class="cluster hero-actions"><a class="btn primary lg" href="#/start">${icon('sparkle')} Find my path <span class="btn-note">2 min</span></a><a class="btn lg quiet" href="#/explore">Just explore</a></div>
+          <ul class="reassure"><li>${icon('lock', 'icon')} Stays on this device</li><li>${icon('check', 'icon')} Free, no account</li><li>${icon('flask', 'icon')} <span data-count="${research.length}">${research.length}</span> verified studies</li></ul>
+        </div>
+        <div class="welcome-art anim-zone">${raw(pathArt())}</div>
+      </section>
+      ${doors}
+      <section class="section how" aria-labelledby="h-how">
+        <h2 class="center" id="h-how">How it works</h2>
+        <ol class="how-steps">
+          <li><span class="how-num" aria-hidden="true">1</span><strong>Tell us how you are</strong><span>A few short questions, based on the research.</span></li>
+          <li><span class="how-num" aria-hidden="true">2</span><strong>Follow your path, level by level</strong><span>One clear step on each page — each one explained.</span></li>
+          <li><span class="how-num" aria-hidden="true">3</span><strong>See what changes</strong><span>Quick check-ins show your progress over time.</span></li>
+        </ol>
+      </section>
+      ${topics}
+      ${trust}
+      ${adSlot('banner')}
+    </div>`;
+  } else {
+    const settings = (await store.kvGet('daily-settings', null)) || {};
+    const ds = dailyStats(all, now, settings.weeklyGoal || 5);
+    const ci = todaysCheckin(all, now), rf = todaysReflection(all, now);
+    const practised = all.some((r) => r.kind === 'exercise' && dayKey(r.createdAt) === dayKey(now));
+    const stepsDone = [ci, practised, pref.get('skill-seen') === dayKey(now), rf].filter(Boolean).length;
+    body = html`<div class="container">
+      <section class="hero welcome returning">
+        <div class="hero-blobs anim-zone" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <p class="eyebrow sparkle">${icon('sparkle')} Welcome back</p>
+        <h1 class="display-sm"><span class="grad-text">${greeting(now)}.</span></h1>
+        <div class="grid-2 wide-left" style="margin-top:18px;align-items:start">
+          ${pathCard(prog)}
+          <section class="card today-mini" aria-labelledby="h-todaymini">
+            <h2 class="h4" id="h-todaymini">${icon('sun')} Today</h2>
+            <p class="today-mini-num"><strong>${stepsDone}</strong> of 4 daily steps${stepsDone === 4 ? html` <span class="cheer">${icon('sparkle')} All done</span>` : ''}</p>
+            <p class="small muted" style="margin:0 0 12px">${ds.streak ? `${ds.streak}-day streak · ` : ''}${ds.weekPractice} practice day${ds.weekPractice === 1 ? '' : 's'} this week</p>
+            <a class="btn" href="#/today">${stepsDone ? 'Continue today' : 'Open today'} ${icon('arrow')}</a>
+          </section>
+        </div>
+      </section>
+      ${topics}
+      ${trust}
+      ${adSlot('banner')}
+    </div>`;
+  }
+  return { title: '', body };
 }

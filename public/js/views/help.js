@@ -3,6 +3,7 @@ import { icon } from '../core/icons.js';
 import { store } from '../core/store.js';
 import { CRISIS_LINES, EMERGENCY, FIND_THERAPIST } from '../data/resources.js';
 import { pageHead, cite } from '../ui/components.js';
+import { SECTION_LINES } from '../data/selftalk.js';
 
 const PLAN = [
   ['signs', 'My warning signs', 'Thoughts, moods, situations or behaviours that tell me a crisis may be building.'],
@@ -23,6 +24,10 @@ export async function helpView() {
     <section class="section"><h2>Free, confidential crisis lines</h2><div class="table-wrap"><table class="data"><thead><tr><th>Where</th><th>Service</th><th>How to reach them</th><th>Hours</th></tr></thead><tbody>
       ${CRISIS_LINES.map((c) => html`<tr><td>${c.region}</td><td><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a></td><td><strong>${c.contact}</strong></td><td>${c.hours}</td></tr>`)}</tbody></table></div>
       <p class="small muted">Elsewhere? <a href="https://findahelpline.com" target="_blank" rel="noopener">Find A Helpline</a> lists free services in over 130 countries.</p></section>
+
+    <section class="section"><div class="card flat say-card help-say"><h2 class="h4">${icon('quote')} Things you can tell yourself right now</h2>
+      <ul>${SECTION_LINES.help.map((t) => html`<li style="--lc:var(--joy-sky)"><span class="lc-text">${t}</span></li>`)}</ul>
+      <p class="small muted" style="margin:0">Then take one step: call a line above, message someone you trust, or open your safety plan below.</p></div></section>
 
     <section class="section grid-2">
       <div class="card"><h2 style="font-size:1.25rem">${icon('shield')} My safety plan</h2>

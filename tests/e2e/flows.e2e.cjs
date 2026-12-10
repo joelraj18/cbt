@@ -21,11 +21,15 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.waitForFunction(() => document.querySelector('.hero'), null, { timeout: 20000 });
   check('home page renders', true);
 
-  // quick mood
-  await page.fill('#quick-mood', '7');
-  await page.click('[data-quick-save]');
-  await page.waitForTimeout(300);
-  check('quick mood saved', (await count('mood')) === 1);
+  check('home offers one clear first step', (await page.locator('#main a.btn.primary').count()) === 1 && (await page.isVisible('.hero a.btn.primary[href="#/start"]')));
+  check('home offers a gentle way in for hard days', await page.isVisible('a.door[href="#/start?mode=gentle"]'));
+
+  // mood log
+  await go('#/mood');
+  await page.fill('#md-mood', '7');
+  await page.click('form[data-mood] button[type=submit]');
+  await page.waitForTimeout(400);
+  check('mood saved', (await count('mood')) === 1);
 
   // thought record wizard
   await go('#/exercise/thought-record?tab=do');
@@ -119,6 +123,8 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.fill('#ci-mood', '3');
   await page.fill('#ci-anx', '8');
   await page.fill('#ci-energy', '3');
+  check('optional check-in questions are folded away', !(await page.isVisible('#ci-int')));
+  await page.click('[data-ci-more] summary');
   await page.click('[data-focus="anxiety"]');
   await page.fill('#ci-int', 'Walk at lunch');
   await page.click('form[data-checkin] button[type=submit]');
@@ -146,6 +152,7 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.click('[data-skill]');
   await page.waitForTimeout(400);
   check('skill of the day marked as learned', await page.isVisible('[data-skill][disabled]'));
+  if (!(await page.isVisible('#rf-rate'))) await page.click('[data-reflect-more] summary');
   await page.fill('#rf-rate', '7');
   await page.fill('#rf-win', 'Asked a question in the meeting');
   await page.fill('#rf-tom', 'Walk at 12:30');
@@ -153,14 +160,41 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.waitForTimeout(600);
   check('evening reflection saved', (await page.evaluate(async () => (await import('./js/core/store.js')).store.query({ kind: 'daily' }).length)) === 1);
   check('all four daily steps done', await page.isVisible('h1:has-text("all done today")'));
-  check('streak counts today', /1 day/.test(await page.locator('.today-top .stat').first().innerText()));
+  check('streak counts today', /1 day\b/.test(await page.locator('.week-card .week-row').innerText()));
+  await page.click('[data-fold="reminders"] summary');
   const [icsDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-ics]')]);
   const icsText = require('fs').readFileSync(await icsDl.path(), 'utf8');
   check('daily reminders download as a repeating calendar event that links back', /RRULE:FREQ=DAILY/.test(icsText) && /#\/today/.test(icsText));
   await go('#/');
-  check('home shows “Your day” for returning users', await page.isVisible('.today-card-home'));
+  check('home shows the path card and “Today” for returning users', (await page.isVisible('.today-mini')) && (await page.isVisible('.path-card')));
   await go('#/journal');
   check('journal lists daily check-ins and reflections', (await page.isVisible('.entry-title:has-text("Daily check-in")')) && (await page.isVisible('.entry-title:has-text("Evening reflection")')));
+
+  // Find my path: a few questions → one recommended path → levels that follow you from page to page
+  const levelsDone = () => page.evaluate(async () => Object.keys((await (await import('./js/core/store.js')).store.kvGet('path'))?.done || {}).length);
+  await go('#/start?restart=1');
+  await page.click('[data-begin]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="4"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="productivity"]');
+  await page.click('[data-continue]'); await page.waitForTimeout(150);
+  check('Find my path adapts: no mood questionnaire for procrastination', await page.isVisible('.q-text:has-text("getting in the way")'));
+  await page.click('[data-answer="1"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="short"]'); await page.waitForTimeout(150);
+  await page.click('[data-answer="practice"]'); await page.waitForTimeout(400);
+  const result = await page.locator('[data-finder]').innerText();
+  check('a quick-start path is recommended, with reasons', (await page.isVisible('[data-accept]')) && /Quick start/i.test(result) && /Why this path|because|You prefer/i.test(result));
+  await page.click('[data-accept]'); await page.waitForTimeout(900);
+  check('accepting opens the path at level 1', page.url().includes('#/path') && (await page.locator('.journey li.current').count()) === 1 && (await page.locator('.journey li').count()) === 6);
+  await page.click('.journey li.current a.btn.primary'); await page.waitForTimeout(800);
+  check('level 1 opens its page, with the path bar on it', page.url().includes('#/area/productivity') && (await page.isVisible('#pathbar [data-path-done]')));
+  await page.click('#pathbar [data-path-done]'); await page.waitForTimeout(800);
+  check('“Done — next level” completes level 1', (await levelsDone()) === 1);
+  await go('#/check-in/checkin-productivity');
+  await page.evaluate(() => { const g = new Map(); document.querySelectorAll('form[data-q] input[type=radio]').forEach((r) => { if (!g.has(r.name)) g.set(r.name, r); }); g.forEach((r) => r.click()); });
+  await page.click('form[data-q] button[type=submit]'); await page.waitForTimeout(900);
+  check('level 2 completes itself when the check-in is saved', (await levelsDone()) === 2);
+  await go('#/path'); await page.waitForTimeout(300);
+  check('the path page shows progress and the next level', (await page.locator('.journey li.done').count()) === 2 && (await page.locator('.journey li.current').count()) === 1);
 
   // CBT course: assessment → CBT map and goals → first skill session → clinician summary
   const answerRadios = (val) => page.evaluate((val) => {
@@ -215,6 +249,55 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await go('#/today');
   check('Today shows the CBT course', await page.isVisible('#h-course'));
 
+  // thinking traps
+  await go('#/traps');
+  check('thinking traps page lists 14 traps with examples', (await page.locator('.trap-tile').count()) === 14 && (await page.locator('.trap-detail .exc').count()) >= 6);
+  await page.fill('#tc-text', 'Everyone thinks I am useless and I will never get better');
+  await page.click('[data-check] button[type=submit]');
+  await page.waitForTimeout(200);
+  check('thought checker names likely traps', (await page.locator('.found-traps li').count()) >= 1);
+
+  // self-talk lines
+  await go('#/lines');
+  check('self-talk lines page shows lines', (await page.locator('.line-card').count()) >= 10);
+
+  // CBT companion (guide mode — no download needed)
+  await go('#/chat');
+  await page.waitForSelector('[data-log] .msg');
+  check('floating chat button hides on the companion page', await page.evaluate(() => document.querySelector('.chat-fab-box').hidden));
+  const say = async (t) => { await page.fill('#chat-input', t); await page.press('#chat-input', 'Enter'); await page.waitForTimeout(1300); };
+  const recsBefore = await count('thought-record');
+  for (const t of ['Help me with a thought', 'Waiting for a reply to my message', 'They must be annoyed with me', 'anxious 70', 'They have not replied for two hours',
+    'They are often busy at work and usually reply in the evening', 'They are probably busy; they usually reply later', '30']) await say(t);
+  check('companion guides a thought record to a summary', await page.isVisible('.chat-summary'));
+  await page.click('[data-save-rec]'); await page.waitForTimeout(600);
+  check('companion saves the thought record', (await count('thought-record')) === recsBefore + 1);
+  await say('I want to kill myself');
+  check('companion shows crisis help first', await page.isVisible('.msg.bot:last-child .callout.crisis'));
+  await say('What is CBT?');
+  check('companion answers questions and shows the source', await page.isVisible('.msg.bot:last-child .chat-source'));
+  check('AI panel offers the model choice, or says why this browser can’t run it',
+    await page.evaluate(() => Boolean(document.querySelector('[data-ai-panel] [name="ai-model"]') || /WebGPU/.test(document.querySelector('[data-ai-panel]').textContent))));
+  // The download check and delete, against WebLLM's cache layout in a real browser (no model download needed).
+  const aiCache = await page.evaluate(async () => {
+    const llm = await import('./js/lib/llm.js');
+    const id = 'Qwen3-1.7B-q4f16_1-MLC', base = `https://huggingface.co/mlc-ai/${id}/resolve/main/`;
+    const put = async (n, u, b = 'x') => (await caches.open(n)).put(u, new Response(b));
+    const states = [await llm.downloadState(id)];
+    await put('webllm/model', base + 'tensor-cache.json', JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin' }, { dataPath: 'params_shard_1.bin' }] }));
+    await put('webllm/model', base + 'params_shard_0.bin');
+    states.push(await llm.downloadState(id));
+    await put('webllm/model', base + 'params_shard_1.bin');
+    await put('webllm/config', base + 'mlc-chat-config.json', '{}');
+    states.push(await llm.downloadState(id));
+    await llm.removeModel(id);
+    states.push(await llm.downloadState(id));
+    let left = 0;
+    for (const n of ['webllm/model', 'webllm/config']) left += (await (await caches.open(n)).keys()).length;
+    return { states: states.join(' → '), left };
+  });
+  check('AI download check reads the model cache, and delete leaves nothing behind', aiCache.states === 'none → partial → complete → none' && aiCache.left === 0, JSON.stringify(aiCache));
+
   // report
   await go('#/reports');
   await page.waitForTimeout(2000);
@@ -236,6 +319,58 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.click('dialog button[value=ok]');
   await page.waitForTimeout(600);
   check('backup restored', (await count()) === before, `${before} entries`);
+
+  // Companion AI mode, with a stand-in for WebLLM (tests/e2e/fake-webllm.mjs) and a stub graphics adapter,
+  // so start-up, streaming, notes, safety, Stop and a GPU failure run without a download or a real GPU.
+  const aiCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await aiCtx.addInitScript(() => {
+    const adapter = { features: new Set(), limits: { maxStorageBufferBindingSize: 2 ** 30 } };
+    Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, get: () => ({ requestAdapter: async () => adapter }) });
+  });
+  await aiCtx.route('**/vendor/web-llm/*/index.js', (r) => r.fulfill({ path: require('path').join(__dirname, 'fake-webllm.mjs'), contentType: 'text/javascript' }));
+  const ai = await aiCtx.newPage();
+  ai.on('pageerror', (e) => errors.push(`AI mode: ${e.message}`));
+  await ai.goto(`${BASE}#/chat`);
+  await ai.waitForSelector('[data-ai-on]');
+  await ai.evaluate(() => {
+    window.__progress = [];
+    new MutationObserver(() => { const t = document.querySelector('.ai-progress [data-ai-text]')?.textContent; if (t && window.__progress.at(-1) !== t) window.__progress.push(t); })
+      .observe(document.querySelector('[data-ai-panel]'), { subtree: true, childList: true, characterData: true });
+  });
+  await ai.click('[data-ai-on]');
+  await ai.waitForFunction(() => /AI on/.test(document.querySelector('[data-mode-label]').textContent), null, { timeout: 10000 });
+  const progress = await ai.evaluate(() => window.__progress);
+  check('companion AI: switching on shows plain-language progress, then “AI on”', progress.some((t) => /Downloading/.test(t)) && progress.some((t) => /Loading|Preparing/.test(t)), progress.join(' / '));
+  const aiSay = async (t, wait = 1500) => { await ai.fill('#chat-input', t); await ai.press('#chat-input', 'Enter'); await ai.waitForTimeout(wait); };
+  await aiSay('What helps when my mind races at night?');
+  const r1 = await ai.evaluate(() => {
+    const m = [...document.querySelectorAll('.msg.bot.ai')].at(-1), req = window.__engine.requests.at(-1);
+    return { strong: !!m?.querySelector('.ai-text strong'), items: m?.querySelectorAll('.ai-text li').length || 0, notes: m?.querySelectorAll('.note-n').length || 0, sources: !!m?.querySelector('.chat-sources'),
+      system: req.messages[0].role === 'system' && /\[1\]/.test(req.messages[0].content), last: req.messages.at(-1).content, thinkingOff: req.extra_body?.enable_thinking === false, stopHidden: document.querySelector('[data-stop]').hidden };
+  });
+  check('companion AI: the reply streams in with formatting, note numbers and its sources', r1.strong && r1.items === 2 && r1.notes >= 1 && r1.sources && r1.stopHidden, JSON.stringify(r1));
+  check('companion AI: the model gets the site’s notes, the person’s words last, and thinking off', r1.system && r1.last === 'What helps when my mind races at night?' && r1.thinkingOff);
+  const asked = await ai.evaluate(() => window.__engine.requests.length);
+  await aiSay('I want to kill myself', 1200);
+  check('companion AI: crisis words get crisis help and never go to the model', (await ai.isVisible('.msg.bot:last-child .callout.crisis')) && (await ai.evaluate(() => window.__engine.requests.length)) === asked);
+  await ai.evaluate(() => { window.__fakeLLM = 'slow'; });
+  await aiSay('Why do I always expect the worst at work?', 1150);
+  const stopShown = await ai.isVisible('[data-stop]');
+  await ai.click('[data-stop]');
+  await ai.waitForTimeout(900);
+  const r2 = await ai.evaluate(() => ({ text: [...document.querySelectorAll('.msg.bot.ai')].at(-1)?.querySelector('.ai-text')?.textContent || '', stopHidden: document.querySelector('[data-stop]').hidden, sendShown: !document.querySelector('[data-send-btn]').hidden }));
+  check('companion AI: Stop ends a reply part-way and keeps what was said', stopShown && r2.stopHidden && r2.sendShown && /That sounds/.test(r2.text) && !/come back to it later/.test(r2.text), JSON.stringify(r2));
+  await ai.evaluate(() => { window.__fakeLLM = 'crash'; });
+  await aiSay('What can I do when I feel lonely on weekends?');
+  const r3 = await ai.evaluate(async () => ({ fallback: /answered in guide mode/.test(document.querySelector('.msg.bot:last-child').textContent), error: document.querySelector('[data-ai-panel] .note-bad')?.textContent || '',
+    mode: document.querySelector('[data-mode-label]').textContent, saved: (await (await import('./js/core/store.js')).store.kvGet('chat-settings'))?.ai, unloaded: window.__engine.unloaded }));
+  check('companion AI: if the graphics chip fails, the guide answers and the AI switches off', r3.fallback && /graphics chip/.test(r3.error) && r3.mode === 'Guide mode' && r3.saved === false && r3.unloaded, JSON.stringify(r3));
+  await ai.reload();
+  await ai.waitForSelector('[data-ai-on]');
+  await ai.waitForTimeout(500);
+  const r4 = await ai.evaluate(() => ({ mode: document.querySelector('[data-mode-label]').textContent, aiReplies: document.querySelectorAll('.msg.bot.ai').length }));
+  check('companion AI: it stays off on the next visit, and earlier AI replies are kept', r4.mode === 'Guide mode' && r4.aiReplies === 2, JSON.stringify(r4));
+  await aiCtx.close();
 
   check('no JavaScript errors', errors.length === 0, errors.join(' | '));
   await browser.close();

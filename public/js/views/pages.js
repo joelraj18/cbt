@@ -6,7 +6,7 @@ import { EXERCISES } from '../data/exercises/index.js';
 import { ASSESSMENTS } from '../data/assessments.js';
 import { LEVELS } from '../data/areas.js';
 import { getEngine } from '../lib/search-index.js';
-import { pageHead, levelBadge, isSynthesis } from '../ui/components.js';
+import { pageHead, levelBadge, isSynthesis, cite } from '../ui/components.js';
 import { fmtNum } from '../core/format.js';
 
 export async function privacyView() {
@@ -20,6 +20,11 @@ export async function privacyView() {
           <li>Search runs inside your browser; your search words are not sent anywhere.</li>
           <li>You can export (optionally encrypted) backups and delete everything at any time in <a href="#/settings">Settings</a>.</li>
           <li>Anyone with access to this browser profile could open the site and see your entries. Use a device lock, and delete your data if you share a device.</li></ul></div>
+        <div class="card flat"><h2 style="font-size:1.2rem">The CBT companion (chat)</h2><ul>
+          <li>Guide mode runs entirely in your browser. Your messages are kept on this device so you can carry on later, are not included in backups, and are cleared with “New chat”.</li>
+          <li>PDFs you add to your CBT library are read on this device with pdf.js. The file and its text never leave your device.</li>
+          <li>If you switch on the optional on-device AI, your browser downloads an open language model once — from Hugging Face (huggingface.co) and MLC’s model library on GitHub (raw.githubusercontent.com) — and keeps it in its cache. Those services see an ordinary download request (such as your IP address), but never your messages: the model runs on your device, and nothing you type is sent to them or to us.</li>
+          <li>You can delete the downloaded model in the companion, or with “Delete everything” in <a href="#/settings">Settings</a>.</li></ul></div>
         <div class="card flat"><h2 style="font-size:1.2rem">Technical data</h2><ul>
           <li>The site is static and hosted on Cloudflare Pages. Like any web host, Cloudflare processes standard request data (such as IP address) to deliver pages and protect against abuse.</li>
           <li>A service worker stores a copy of the site’s files so it works offline.</li>
@@ -53,6 +58,16 @@ export async function aboutView() {
           <li><strong>Honest evidence labels.</strong> We say when evidence is strong, emerging or mainly clinical experience.</li>
           <li><strong>Built on psychologists’ own standards — without claiming their endorsement.</strong> The 8-session CBT course follows the CBT competence framework, the elements of a good CBT session, and NICE and NHS Talking Therapies guidance. <a href="#/standards">See the clinical standards</a>, including what the course can’t do.</li>
           <li><strong>Private by design.</strong> No accounts, no uploads, no analytics.</li></ul></div>
+        <div class="card flat" id="paths"><h2 style="font-size:1.2rem">How your path is chosen</h2>
+          <p><a href="#/start">Find my path</a> asks a few short questions, one at a time, and suggests one path of small levels. The rules are simple and open — there is no hidden scoring:</p>
+          <ul>
+            <li><strong>Mood and anxiety:</strong> the PHQ-2 and GAD-2, two-question versions of the PHQ-9 and GAD-7, with the usual cut-off of 3 ${cite('kroenke2003')} ${cite('kroenke2007')}.</li>
+            <li><strong>Safety is asked kindly and early.</strong> Asking about suicide does not make it more likely ${cite('dazzi2014')}; anyone at risk sees support and crisis lines first.</li>
+            <li><strong>Hard days get tiny steps.</strong> Low mood makes concentration and planning harder ${cite('rock2014')}, so the gentle path uses 5-minute levels.</li>
+            <li><strong>Your preferences count.</strong> Matching how people like to work reduces drop-out ${cite('swift2018')}.</li>
+            <li><strong>One clear suggestion, a few alternatives.</strong> Defaults strongly shape what people choose ${cite('jachimowicz2019')}, and many options can make choosing harder — especially when you’re unsure what you want ${cite('chernev2015')}. So you see one carefully chosen path, with a few others if it doesn’t fit.</li>
+          </ul>
+          <p style="margin:0">If you describe how you feel in your own words, a transparent word list on your device picks out the likely topics and checks for crisis phrases. There is deliberately no AI chatbot: a language model can give wrong or unsafe advice and usually means sending your words to a server, while this approach is predictable, private and works offline. Your words are never stored.</p></div>
         <div class="card flat"><h2 style="font-size:1.2rem">How evidence is graded</h2><div class="stack" style="--gap:8px">${Object.entries(LEVELS).map(([k, v]) => html`<div class="cluster" style="--gap:10px">${levelBadge(k)}<span class="small">${v.desc} <span class="faint">(${counts[k]} exercises)</span></span></div>`)}</div></div>
         <div class="card flat"><h2 style="font-size:1.2rem">How citations were verified</h2><ol>
           <li>Each paper was looked up in <a href="https://www.crossref.org" target="_blank" rel="noopener">Crossref</a> (the official DOI registry) by title, first author and year; the DOI, journal, volume, issue and pages shown come from that record.</li>

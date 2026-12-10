@@ -8,17 +8,19 @@ import { sanitizeBackup } from '../lib/sanitize.js';
 import { ads } from '../lib/ads.js';
 import { ADS, SITE } from '../config.js';
 import { pageHead } from '../ui/components.js';
+import { motionPref, setMotionPref, celebrateFrom } from '../ui/motion.js';
+import { removeAllModels } from '../lib/llm.js';
 
 export async function settingsView() {
   const est = await store.estimate();
   const kinds = { exercise: 0, assessment: 0, mood: 0 };
   store.all().forEach((r) => { kinds[r.kind] = (kinds[r.kind] || 0) + 1; });
-  const theme = pref.get('theme') || 'system', text = pref.get('text') || 'normal';
+  const theme = pref.get('theme') || 'system', text = pref.get('text') || 'normal', motion = motionPref();
   const body = html`<div class="container narrow">${pageHead({ title: 'Settings, backup & privacy', lede: 'Everything is stored only in this browser. Back it up, move it to another device, or delete it — you are in control.' })}
     <section class="card"><h2 style="font-size:1.2rem">${icon('eye')} Appearance</h2>
-      <div class="field"><span class="label">Theme</span><div class="options">${[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => html`<button class="chip" data-theme-set="${v}" aria-pressed="${theme === v}">${l}</button>`)}</div></div>
-      <div class="field"><span class="label">Text size</span><div class="options">${[['normal', 'Normal'], ['large', 'Larger']].map(([v, l]) => html`<button class="chip" data-text-set="${v}" aria-pressed="${text === v}">${l}</button>`)}</div></div>
-      <p class="small muted" style="margin:0">Animations are reduced automatically if your device asks for reduced motion.</p></section>
+      <div class="field"><span class="label">Theme</span><div class="options">${[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => html`<button class="chip" data-theme-set="${v}" aria-pressed="${String(theme === v)}">${l}</button>`)}</div></div>
+      <div class="field"><span class="label">Motion and animation</span><div class="options">${[['auto', 'Match my device'], ['full', 'Lively'], ['reduced', 'Calm (less movement)']].map(([v, l]) => html`<button class="chip" data-motion-set="${v}" aria-pressed="${String(motion === v)}">${l}</button>`)}</div><p class="small muted" style="margin:6px 0 0">Calm turns off moving effects, page transitions and confetti. Everything still works the same.</p></div>
+      <div class="field"><span class="label">Text size</span><div class="options">${[['normal', 'Normal'], ['large', 'Larger']].map(([v, l]) => html`<button class="chip" data-text-set="${v}" aria-pressed="${String(text === v)}">${l}</button>`)}</div></div></section>
 
     <section class="card section"><h2 style="font-size:1.2rem">${icon('lock')} Your data on this device</h2>
       <dl class="kv"><dt>Storage</dt><dd>${est.backend}</dd><dt>Entries</dt><dd>${fmtNum(est.records)} (${fmtNum(kinds.exercise)} exercises · ${fmtNum(kinds.assessment)} check-ins · ${fmtNum(kinds.mood)} mood logs)</dd>
@@ -56,6 +58,7 @@ export async function settingsView() {
     };
     const offs = [
       on(root, 'click', '[data-theme-set]', (e, b) => { const v = b.dataset.themeSet; if (v === 'system') { pref.del('theme'); document.documentElement.removeAttribute('data-theme'); } else { pref.set('theme', v); document.documentElement.setAttribute('data-theme', v); } root.querySelectorAll('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }),
+      on(root, 'click', '[data-motion-set]', (e, b) => { setMotionPref(b.dataset.motionSet); root.querySelectorAll('[data-motion-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.motionSet === 'full') celebrateFrom(b, { count: 40 }); }),
       on(root, 'click', '[data-text-set]', (e, b) => { const v = b.dataset.textSet; if (v === 'large') { pref.set('text', 'large'); document.documentElement.setAttribute('data-text', 'large'); } else { pref.del('text'); document.documentElement.removeAttribute('data-text'); } root.querySelectorAll('[data-text-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }),
       on(root, 'click', '[data-export]', () => exportFile(false)),
       on(root, 'click', '[data-export-enc]', () => exportFile(true)),
@@ -79,9 +82,10 @@ export async function settingsView() {
       on(root, 'click', '[data-ads]', (e, b) => { ads.setConsent(b.dataset.ads); toast(b.dataset.ads === 'granted' ? 'Ads allowed on content pages.' : 'Ads turned off.'); }),
       on(root, 'click', '[data-clear-drafts]', () => { try { Object.keys(localStorage).filter((k) => k.startsWith('cbt:draft:')).forEach((k) => localStorage.removeItem(k)); toast('Drafts cleared.'); } catch { toast('Could not access drafts.'); } }),
       on(root, 'click', '[data-wipe]', async () => {
-        const typed = await promptDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, check-ins, mood logs, plans, habits, ladders and your safety plan from this device. Type DELETE to confirm.', label: 'Type DELETE', confirm: 'Delete everything' });
+        const typed = await promptDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, check-ins, mood logs, plans, habits, ladders, your safety plan, your chat and CBT library, and any downloaded AI model from this device. Type DELETE to confirm.', label: 'Type DELETE', confirm: 'Delete everything' });
         if (typed !== 'DELETE') { if (typed != null) toast('Not deleted — you must type DELETE.'); return; }
         await store.clearAll();
+        await removeAllModels();
         try { Object.keys(localStorage).filter((k) => k.startsWith('cbt:') && !['cbt:theme', 'cbt:text'].includes(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
         toast('All data deleted from this device.');
         location.hash = '#/';
