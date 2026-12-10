@@ -24,7 +24,7 @@ The guiding principle is to **explain things simply and show the science openly*
 | Daily practice | Today hub (check-in → personalised practice → skill of the day → reflection), streaks and weekly goal, 8 programmes (126 programme days), calendar reminders, installable app |
 | App start-up | ≈ 140 ms to interactive (local, headless Chromium) |
 | Search | 349 documents · 3,301 terms indexed in ≈ 48 ms · ≈ 6.5 ms per query |
-| Tests | 112/112 unit tests · 67/67 end-to-end checks (including a full Find-my-path journey, a companion thought record, and AI mode with a stand-in engine) · 0 axe-core violations on 29 key routes in light and dark (and on 60 Find-my-path screens and every course-session step in earlier rounds) · 248 page renders with no sideways scrolling at 320 px and 375 px · full 8-session course walk-throughs for 5 courses (25/25 each) |
+| Tests | 112/112 unit tests · 68/68 end-to-end checks (including a full Find-my-path journey, a companion thought record, and AI mode with a stand-in engine) · 0 axe-core violations on 40 key routes in light and dark (and on 60 Find-my-path screens and every course-session step in earlier rounds) · 248 page renders with no sideways scrolling at 320 px and 375 px · full 8-session course walk-throughs for 5 courses (25/25 each) |
 | Privacy | 0 bytes of user data sent anywhere; IndexedDB + optional AES-256-GCM encrypted backups. The only optional download is the AI model, which the visitor's browser fetches from Hugging Face. |
 
 ---
@@ -132,7 +132,7 @@ Cross-cutting evidence that shaped the design:
 
 ## 7. Quality assurance
 
-*The table below is from the first release. The latest results are 112/112 unit tests, 67/67 end-to-end checks, 0 axe violations on 29 routes in light and dark, and 0 overflow across 248 phone-width renders. The UI rounds' results are in [`UI-AUDIT.md`](UI-AUDIT.md).*
+*The table below is from the first release. The latest results are 112/112 unit tests, 68/68 end-to-end checks, 0 axe violations on 40 routes in light and dark, and 0 overflow across 248 phone-width renders. The UI rounds' results are in [`UI-AUDIT.md`](UI-AUDIT.md).*
 
 | Check | Result |
 |---|---|

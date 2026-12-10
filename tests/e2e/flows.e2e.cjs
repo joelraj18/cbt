@@ -260,6 +260,9 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   // self-talk lines
   await go('#/lines');
   check('self-talk lines page shows lines', (await page.locator('.line-card').count()) >= 10);
+  await page.waitForTimeout(1200); // longer than any count-up animation
+  const lineTotal = ((await page.textContent('#main .search-stats[data-count]')) || '').trim();
+  check('line total keeps its real number (no count-up to “0”)', /^[1-9]\d* (.+ )?lines?$/.test(lineTotal), lineTotal);
 
   // CBT companion (guide mode — no download needed)
   await go('#/chat');

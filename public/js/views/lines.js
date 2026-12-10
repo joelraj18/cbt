@@ -128,7 +128,7 @@ export async function linesView({ query }) {
       const list = filtered();
       const shown = list.slice(0, state.limit);
       const what = [state.saved ? 'saved' : '', state.topic ? TOPICS[state.topic].name.toLowerCase() : '', state.moment ? `“${MOMENTS.find((m) => m.id === state.moment).name.toLowerCase()}”` : ''].filter(Boolean).join(' ');
-      root.querySelector('[data-count]').textContent = list.length ? `${list.length} ${what} line${list.length === 1 ? '' : 's'}` : '';
+      root.querySelector('[data-count]').textContent = list.length ? [list.length, what, `line${list.length === 1 ? '' : 's'}`].filter(Boolean).join(' ') : '';
       root.querySelector('[data-list]').innerHTML = list.length ? String(html`${shown.map((l) => lineCard(l, st, { meta: !state.topic || !state.moment }))}`)
         : String(html`<li class="empty-note">${state.saved ? 'No saved lines here yet. Tap the heart on any line to keep it.' : 'No lines match. Try another topic or moment.'}</li>`);
       root.querySelector('[data-more]').hidden = list.length <= state.limit;

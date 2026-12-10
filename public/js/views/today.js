@@ -69,7 +69,7 @@ export async function todayView() {
   perf.event('Planned your day', perf.now() - t0, `${recs.length} suggestions · streak ${stats.streak}`);
 
   const body = html`<div class="container">
-    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })} · about 10–15 minutes, one step at a time.` })}
+    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })} — <span class="lede-aside">about 10–15 minutes, one step at a time.</span>` })}
     ${flagged ? crisisCallout() : ''}
     ${stats.returningAfterGap ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} Welcome back</div><p style="margin:0">Missing a few days doesn’t undo your progress — in habit research, a missed day made no lasting difference ${cite('lally2010')}. The trick is not to miss twice: even a 2-minute check-in today keeps the habit alive.</p></div>` : ''}
     ${stats.milestone ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} ${stats.milestone}-day streak!</div><p style="margin:0">You have shown up ${stats.milestone} days in a row. Regular practice is what makes CBT work ${cite('mausbach2010')}.</p></div>` : ''}

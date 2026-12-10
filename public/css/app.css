@@ -31,8 +31,9 @@
   --crisis: #b0322a;
   --grid: #e7e3dc;
   --axis: #c4bfb6;
-  --shadow: 0 1px 2px rgba(41, 33, 20, 0.05), 0 10px 28px -16px rgba(41, 33, 20, 0.18);
-  --shadow-lg: 0 24px 60px -24px rgba(41, 33, 20, 0.32);
+  /* light comes from above: a bright top edge, a darker lower inside edge, then soft layered shadows (tokens below) */
+  --shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 var(--shade-in), 0 1px 1px rgba(41, 33, 20, 0.04), 0 3px 8px -3px rgba(41, 33, 20, 0.07), 0 16px 34px -20px rgba(41, 33, 20, 0.24);
+  --shadow-lg: inset 0 1px 0 var(--sheen), 0 2px 4px rgba(41, 33, 20, 0.05), 0 14px 28px -12px rgba(41, 33, 20, 0.14), 0 36px 72px -30px rgba(41, 33, 20, 0.36);
   --radius: 18px;
   --radius-sm: 12px;
   --radius-xs: 8px;
@@ -82,8 +83,8 @@
     --crisis: #f08b80;
     --grid: #283130;
     --axis: #46504e;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -16px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+    --shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 var(--shade-in), 0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 34px -18px rgba(0, 0, 0, 0.7);
+    --shadow-lg: inset 0 1px 0 var(--sheen), 0 2px 6px rgba(0, 0, 0, 0.4), 0 36px 72px -28px rgba(0, 0, 0, 0.8);
     --art-1: #183130; --art-2: #2e2019; --art-sun: #8c5a3c; --art-path: #6cbcb8;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
     --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
@@ -123,8 +124,8 @@
   --crisis: #f08b80;
   --grid: #283130;
   --axis: #46504e;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -16px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  --shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 var(--shade-in), 0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 34px -18px rgba(0, 0, 0, 0.7);
+  --shadow-lg: inset 0 1px 0 var(--sheen), 0 2px 6px rgba(0, 0, 0, 0.4), 0 36px 72px -28px rgba(0, 0, 0, 0.8);
   --art-1: #183130; --art-2: #2e2019; --art-sun: #8c5a3c; --art-path: #6cbcb8;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
   --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
@@ -136,11 +137,20 @@
 }
 :root[data-text="large"] { font-size: 112.5%; }
 
-/* ---------- fonts (self-hosted: no third-party requests) ---------- */
+/* ---------- fonts (self-hosted: no third-party requests) ----------
+   Fraunces matches the brand: a warm, classic old-style serif (trustworthy, human) with soft, slightly wonky details
+   (gentle, friendly). Its gold is the optical-size axis: big headlines get the high-contrast display cut and small text the
+   sturdy text cut, chosen automatically by font-size (font-optical-sizing: auto). The italic is kept for a few accents. */
 @font-face {
   font-family: "Fraunces";
-  src: url("../fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+  src: url("../fonts/fraunces-latin-standard-normal.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fonts/fraunces-latin-standard-italic.woff2") format("woff2");
+  font-weight: 100 900; font-style: italic; font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -155,8 +165,8 @@ body {
 img, svg { max-width: 100%; }
 a { color: var(--primary); text-underline-offset: 2px; }
 a:hover { color: var(--primary-hover); }
-h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 .5em; font-weight: 650; letter-spacing: -0.01em; }
-h1, h2 { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.015em; font-optical-sizing: auto; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 .5em; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+h1, h2 { font-family: var(--font-display); font-weight: 540; letter-spacing: -0.018em; font-optical-sizing: auto; }
 h1 { font-size: clamp(1.85rem, 1.3rem + 2.2vw, 2.6rem); line-height: 1.15; }
 h2 { font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.7rem); }
 h3 { font-size: 1.12rem; }
@@ -164,7 +174,7 @@ h4 { font-size: 1rem; }
 .h3, .h4 { font-family: var(--font); font-weight: 650; letter-spacing: -0.01em; }
 .h3 { font-size: 1.12rem; }
 .h4 { font-size: 1rem; }
-p { margin: 0 0 1em; }
+p { margin: 0 0 1em; text-wrap: pretty; }
 ul, ol { padding-left: 1.3em; margin: 0 0 1em; }
 li + li { margin-top: .3em; }
 small, .small { font-size: .875rem; }
@@ -692,8 +702,8 @@ table.data td .cite { display: inline-block; min-height: 24px; line-height: 24px
 /* =====================================================================================
    Calm redesign layer — simple, beautiful, one clear next step.
    ===================================================================================== */
-.display { font-family: var(--font-display); font-weight: 520; font-size: clamp(2.3rem, 1.4rem + 3.6vw, 3.6rem); line-height: 1.06; letter-spacing: -0.02em; margin: 0 0 .35em; }
-.display-sm { font-family: var(--font-display); font-weight: 540; font-size: clamp(1.9rem, 1.35rem + 2.2vw, 2.6rem); line-height: 1.12; letter-spacing: -0.018em; }
+.display { font-family: var(--font-display); font-weight: 500; font-size: clamp(2.3rem, 1.4rem + 3.6vw, 3.6rem); line-height: 1.04; letter-spacing: -0.024em; margin: 0 0 .32em; }
+.display-sm { font-family: var(--font-display); font-weight: 520; font-size: clamp(1.9rem, 1.35rem + 2.2vw, 2.6rem); line-height: 1.08; letter-spacing: -0.02em; }
 .lead { font-size: 1.15rem; color: var(--text-2); max-width: 60ch; }
 .center { text-align: center; }
 .eyebrow { color: var(--primary-soft-ink); letter-spacing: .09em; }
@@ -1422,3 +1432,265 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 :root[data-motion="full"] .chat-fab-icon { animation: bob 3.2s ease-in-out infinite; }
 @media (max-width: 720px) { .chat-fab { width: 56px; padding: 0; justify-content: center; } .chat-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @media print { .chat-fab-box { display: none; } }
+
+/* =====================================================================
+   Light, glass and grain: three simple techniques, layered.
+   1. Gradients make light. Surfaces are lit from above (a bright top edge, a darker lower edge, soft layered
+      shadows), and behind each page pools of coloured light overlap like light through a prism.
+   2. Blur softens. Floating things (header, menus, dialogs, toasts) are frosted glass over that light, and
+      pages and reveals ease in and out of focus.
+   3. Texture brings it to life: a fine film grain over the light and on gradient surfaces, and a faint dot grid
+      behind the hero that fades out, so the glass on top has something to frost.
+   Materials: glass (tinted fill, background blur, a sheen on the top and the bottom edge), metal for everyday
+   buttons (light-to-darker fill, darker lower edge, a tight shadow), wells for inputs (pressed in), and
+   indented dividers (dark upper pixel, light lower pixel).
+   Guard rails: text always sits on a tinted fill; nothing animates a blur continuously; less transparency or
+   more contrast gets solid surfaces; Calm motion removes movement; print drops all of it.
+   ===================================================================== */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2.4 0 0 0 -.25 2.4 0 0 0 -.27 2.4 0 0 0 -.3 0 0 0 0 .14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain-tone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.6 0 0 0 .2 .6 0 0 0 .2 .6 0 0 0 .2 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sheen: rgba(255, 255, 255, .95);
+  --sheen-low: rgba(255, 255, 255, .5);
+  --shade-in: rgba(52, 42, 28, .05);
+  --groove-dark: rgba(52, 42, 28, .13);
+  --groove-light: rgba(255, 255, 255, .8);
+  --glass: color-mix(in srgb, var(--surface) 66%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 86%, transparent);
+  --glass-edge: rgba(255, 255, 255, .75);
+  --glass-blur: blur(18px) saturate(1.7);
+  --convex: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 62%);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 55%);
+  --metal: linear-gradient(180deg, #ffffff 0%, #f8f5f0 55%, #eee8df 100%);
+  --metal-hover: linear-gradient(180deg, #ffffff 0%, #fbf9f6 55%, #f4efe8 100%);
+  --metal-edge: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(52, 42, 28, .1);
+  --well: inset 0 1px 2px rgba(41, 33, 20, .1), inset 0 2px 6px -3px rgba(41, 33, 20, .08);
+  --lift-sm: 0 1px 1px rgba(41, 33, 20, .06), 0 2px 5px -2px rgba(41, 33, 20, .14);
+  --dot: rgba(52, 42, 28, .17);
+  --wash: .18;
+}
+:root[data-theme="dark"] {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .27 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sheen: rgba(255, 255, 255, .08);
+  --sheen-low: rgba(255, 255, 255, .04);
+  --shade-in: rgba(0, 0, 0, .28);
+  --groove-dark: rgba(0, 0, 0, .6);
+  --groove-light: rgba(255, 255, 255, .055);
+  --glass: color-mix(in srgb, var(--surface) 64%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 88%, transparent);
+  --glass-edge: rgba(255, 255, 255, .12);
+  --convex: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 62%);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
+  --metal: linear-gradient(180deg, #27302f 0%, #1f2625 55%, #1a201f 100%);
+  --metal-hover: linear-gradient(180deg, #2e3837 0%, #252d2c 55%, #1e2524 100%);
+  --metal-edge: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .4);
+  --well: inset 0 1px 2px rgba(0, 0, 0, .5), inset 0 2px 8px -3px rgba(0, 0, 0, .45);
+  --lift-sm: 0 1px 1px rgba(0, 0, 0, .4), 0 2px 6px -2px rgba(0, 0, 0, .55);
+  --dot: rgba(255, 255, 255, .1);
+  --wash: .15;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .27 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    --sheen: rgba(255, 255, 255, .08);
+    --sheen-low: rgba(255, 255, 255, .04);
+    --shade-in: rgba(0, 0, 0, .28);
+    --groove-dark: rgba(0, 0, 0, .6);
+    --groove-light: rgba(255, 255, 255, .055);
+    --glass: color-mix(in srgb, var(--surface) 64%, transparent);
+    --glass-strong: color-mix(in srgb, var(--surface) 88%, transparent);
+    --glass-edge: rgba(255, 255, 255, .12);
+    --convex: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 62%);
+    --gloss: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
+    --metal: linear-gradient(180deg, #27302f 0%, #1f2625 55%, #1a201f 100%);
+    --metal-hover: linear-gradient(180deg, #2e3837 0%, #252d2c 55%, #1e2524 100%);
+    --metal-edge: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .4);
+    --well: inset 0 1px 2px rgba(0, 0, 0, .5), inset 0 2px 8px -3px rgba(0, 0, 0, .45);
+    --lift-sm: 0 1px 1px rgba(0, 0, 0, .4), 0 2px 6px -2px rgba(0, 0, 0, .55);
+    --dot: rgba(255, 255, 255, .1);
+    --wash: .15;
+  }
+}
+
+/* Type: the font's gold, and spacing that follows the logic of size */
+.rotator, .rot-word { font-style: italic; font-weight: 460; }
+.rot-word { padding-right: .12em; margin-right: -.12em; } /* room for the italic overhang inside the gradient */
+.line-card.big .lc-text, .today-line .lc-text { font-style: italic; font-weight: 450; }
+.pb-kicker, .jl-level, .kind-tag, .exc-life, .exc-label, .map-box .k, table.data th, .chat-summary dt, .path-card-title .lvl,
+.cycle-step .k, .palette-item .kind, .drawer-panel .group-label { letter-spacing: .075em; }
+.lead, .lede, .hero .lead { text-wrap: pretty; }
+.eyebrow { font-family: var(--font); } /* uppercase labels read better in the sans than in the serif */
+.lede-aside { font-family: var(--font-display); font-style: italic; font-weight: 420; } /* an em dash and the italic set the second piece of information apart */
+.reassure { margin-top: 18px; } /* the reassurances belong to the buttons above them */
+
+/* The page: pools of light, a little sky light from above, and film grain on top */
+body::before {
+  background:
+    var(--grain),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 50%, transparent), transparent 36%),
+    radial-gradient(62vmax 40vmax at 0% -6%, color-mix(in srgb, var(--joy-sky) calc(var(--wash) * 100%), transparent), transparent 70%),
+    radial-gradient(42vmax 28vmax at 55% -14%, color-mix(in srgb, var(--joy-lav) calc(var(--wash) * 70%), transparent), transparent 70%),
+    radial-gradient(50vmax 36vmax at 100% 2%, color-mix(in srgb, var(--joy-pink) calc(var(--wash) * 80%), transparent), transparent 70%),
+    radial-gradient(58vmax 40vmax at 64% 110%, color-mix(in srgb, var(--joy-sun) calc(var(--wash) * 100%), transparent), transparent 70%),
+    radial-gradient(42vmax 32vmax at -8% 72%, color-mix(in srgb, var(--joy-mint) calc(var(--wash) * 70%), transparent), transparent 70%);
+}
+
+/* Home hero: prism light. Soft pools that mix where they overlap (multiply on light, screen on dark: light adds up),
+   a dot grid that fades out behind the text, grain over the light, and a spectrum glow around the picture. */
+.hero-blobs::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle, var(--dot) 0 1px, transparent 1.6px); background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 44% 62% at 34% 50%, #000 0%, rgba(0, 0, 0, .5) 50%, transparent 78%); mask-image: radial-gradient(ellipse 44% 62% at 34% 50%, #000 0%, rgba(0, 0, 0, .5) 50%, transparent 78%); }
+.hero-blobs::after { content: ''; position: absolute; inset: 0; background-image: var(--grain); opacity: .7; }
+.hero-blobs span { filter: none; opacity: 1; mix-blend-mode: multiply; --a1: 48%; --a2: 16%;
+  --glow: radial-gradient(closest-side, color-mix(in srgb, var(--l) var(--a1), transparent), color-mix(in srgb, var(--l) var(--a2), transparent) 56%, transparent); }
+.hero-blobs span:nth-child(n) { background: var(--glow); }
+.hero-blobs span:nth-child(1) { --l: var(--joy-sky); width: 600px; height: 540px; left: calc(50% - 760px); top: -80px; }
+.hero-blobs span:nth-child(2) { --l: var(--joy-pink); width: 560px; height: 500px; right: calc(50% - 740px); top: -130px; }
+.hero-blobs span:nth-child(3) { --l: var(--joy-sun); width: 620px; height: 440px; left: calc(50% - 300px); bottom: -190px; }
+.hero-blobs span:nth-child(4) { --l: var(--joy-lav); width: 420px; height: 400px; right: auto; left: calc(50% - 120px); top: 14%; }
+:root[data-theme="dark"] .hero-blobs span { opacity: 1; mix-blend-mode: screen; --a1: 34%; --a2: 10%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero-blobs span { opacity: 1; mix-blend-mode: screen; --a1: 34%; --a2: 10%; } }
+@media (max-width: 700px) {
+  .hero-blobs span { filter: none; }
+  .hero-blobs span:nth-child(1) { width: 420px; height: 400px; left: -170px; top: -60px; }
+  .hero-blobs span:nth-child(2) { width: 380px; height: 360px; right: -170px; top: -90px; }
+  .hero-blobs span:nth-child(3) { width: 440px; height: 340px; left: 10%; bottom: -150px; }
+  .hero-blobs span:nth-child(4) { width: 300px; height: 300px; left: auto; right: -40px; top: 40%; }
+  .hero-blobs::before { -webkit-mask-image: radial-gradient(ellipse 70% 46% at 50% 42%, #000 0%, rgba(0, 0, 0, .45) 50%, transparent 80%); mask-image: radial-gradient(ellipse 70% 46% at 50% 42%, #000 0%, rgba(0, 0, 0, .45) 50%, transparent 80%); }
+}
+.welcome-art { position: relative; filter: none; }
+.welcome-art::before, .welcome-art::after { content: ''; position: absolute; z-index: -1; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; }
+/* a spectrum rim around the sky disc (disc: centre 59.5% 47.2%, 71% of the width) */
+.welcome-art::before { left: 59.5%; top: 47.2%; width: 100%; opacity: .5;
+  background: conic-gradient(from 200deg, var(--joy-sky), var(--joy-lav), var(--joy-pink), var(--joy-coral), var(--joy-sun), var(--joy-mint), var(--joy-sky));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 64%, #000 72%, rgba(0, 0, 0, .35) 84%, transparent); mask-image: radial-gradient(closest-side, transparent 64%, #000 72%, rgba(0, 0, 0, .35) 84%, transparent); }
+/* warm light spilling from the sun */
+.welcome-art::after { left: 80%; top: 24%; width: 52%; background: radial-gradient(closest-side, color-mix(in srgb, var(--joy-sun) 50%, transparent), color-mix(in srgb, var(--joy-coral) 14%, transparent) 60%, transparent); }
+
+/* Glass: tinted fill, a convex light gradient, background blur, and a sheen on the top and the bottom edge */
+.site-header {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), color-mix(in srgb, var(--surface) 64%, transparent));
+  -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+  border-bottom: 1px solid var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light), inset 0 1px 0 var(--sheen-low); }
+.search-trigger { background: color-mix(in srgb, var(--surface-2) 72%, transparent); border-color: var(--border); box-shadow: var(--well); }
+.main-nav a[aria-current="page"] { box-shadow: inset 0 1px 0 var(--sheen-low), 0 1px 2px color-mix(in srgb, var(--joy-lav) 22%, transparent); }
+.eyebrow.sparkle, .btn.quiet {
+  background: var(--convex), var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge); box-shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 var(--sheen-low), 0 10px 24px -14px rgba(90, 72, 214, .45); }
+.btn.quiet { color: var(--text); }
+.btn.quiet:hover { background: var(--convex), var(--glass-strong); color: var(--text); border-color: var(--glass-edge); }
+.palette-panel, dialog, .consent {
+  background: var(--convex), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 var(--sheen-low), var(--shadow-lg); }
+.drawer-panel { background: var(--convex), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-left: 1px solid var(--glass-edge); box-shadow: inset 1px 0 0 var(--sheen-low), var(--shadow-lg); }
+.drawer-backdrop, .palette-backdrop { background: rgba(16, 22, 32, .32); -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2); }
+dialog::backdrop { background: rgba(16, 22, 32, .32); -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2); }
+.dialog-foot { background: color-mix(in srgb, var(--surface-2) 60%, transparent); border-top-color: var(--groove-dark); box-shadow: inset 0 1px 0 var(--groove-light); }
+.toast { background: var(--gloss), color-mix(in srgb, var(--text) 86%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--bg) 12%, transparent); border-left: 4px solid var(--c-purple);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(255, 255, 255, .06), var(--shadow-lg); }
+
+/* Metal for everyday buttons and chips: lit from the top, a darker lower edge, a tight shadow; pressing pushes them in */
+.btn { --b-bg: var(--metal); box-shadow: var(--metal-edge), var(--lift-sm); }
+.btn:hover { --b-bg: var(--metal-hover); }
+.btn:active { box-shadow: var(--well); }
+.btn.ghost, .btn.ghost:hover, .btn.ghost:active, .btn[disabled] { box-shadow: none; }
+.btn.soft { box-shadow: inset 0 1px 0 var(--sheen-low), var(--lift-sm); }
+.chip { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 88%, var(--surface-3))); box-shadow: inset 0 1px 0 var(--sheen), var(--lift-sm); }
+.chip[aria-pressed="true"], .chip.on, .chip:disabled { box-shadow: var(--well); }
+.topic-chip, .answer, .trap-tile, .radio-card, .option-mini, .tile, .rec-card, .pday, .course-phases li, .ladder li, .quad, .cycle-step, .example-box, details.more, .stat, .first-list li, .level-preview li:not(.more), .chat-links li, .lib-docs li { box-shadow: inset 0 1px 0 var(--sheen), var(--lift-sm); }
+.answer[aria-pressed="true"], .radio-card:has(input:checked), .trap-tile[aria-pressed="true"] { box-shadow: var(--well); }
+.card.flat, .card.tint { box-shadow: inset 0 1px 0 var(--sheen-low); }
+
+/* The main call to action: a glossy gradient with grain, a bright top edge and a darker lower edge */
+.btn.primary, .btn.primary:hover {
+  background-image: var(--grain-tone), var(--gloss), var(--grad-primary); background-size: 180px 180px, 100% 100%, 170% 100%;
+  background-blend-mode: soft-light, normal, normal; border-color: transparent; }
+.btn.primary { background-position: 0 0, 0 0, 0% 50%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .16), 0 1px 2px rgba(18, 30, 80, .22), var(--glow-primary); }
+.btn.primary:hover { background-position: 0 0, 0 0, 100% 50%; }
+.btn.primary:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .22), 0 1px 2px rgba(18, 30, 80, .2); }
+
+/* Wells: inputs and progress tracks sit slightly below the surface */
+input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="search"], input[type="password"], input[type="email"], select, textarea { box-shadow: var(--well); }
+input:focus, select:focus, textarea:focus { box-shadow: var(--well), 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+.palette-panel .search-box input, .palette-panel .search-box input:focus { box-shadow: none; }
+.progress, .pb-bar, .finder-progress, .meter { box-shadow: var(--well); }
+.progress > span, .pb-bar span, .finder-progress span, .meter > span { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+
+/* Indented dividers: the upper pixel faces away from the light, the lower pixel faces it */
+hr { border-top-color: var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); }
+.trust, .perf-line, .trap-pager, .wizard-foot { border-top-color: var(--groove-dark); box-shadow: inset 0 1px 0 var(--groove-light); }
+.tabs, .wizard-head { border-bottom-color: var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); }
+
+/* Footer: the page light carries on behind it, under a glowing line */
+.site-footer { background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 45%, transparent), color-mix(in srgb, var(--surface) 92%, transparent) 200px); border-top-color: transparent; }
+.site-footer::before { box-shadow: 0 0 16px 1px color-mix(in srgb, var(--joy-lav) 45%, transparent); }
+
+/* Gradient surfaces get grain and gloss */
+.path-card { background:
+  var(--grain) padding-box,
+  linear-gradient(150deg, color-mix(in srgb, var(--joy-sky-soft) 75%, var(--surface)) 0%, var(--surface) 72%) padding-box,
+  conic-gradient(from var(--angle), #3ba4f0, #2bc4a0, #ffc53d, #ff7a59, #f45fa4, #8b7cf6, #3ba4f0) border-box;
+  box-shadow: var(--shadow), 0 22px 50px -30px rgba(139, 124, 246, .6); }
+.path-card.none { background:
+  var(--grain) padding-box,
+  linear-gradient(150deg, color-mix(in srgb, var(--joy-coral-soft) 75%, var(--surface)) 0%, var(--surface) 72%) padding-box,
+  conic-gradient(from var(--angle), #3ba4f0, #2bc4a0, #ffc53d, #ff7a59, #f45fa4, #8b7cf6, #3ba4f0) border-box; }
+.line-hero { background: var(--grain), linear-gradient(140deg, color-mix(in srgb, var(--joy-lav-soft) 85%, var(--surface)), color-mix(in srgb, var(--joy-pink-soft) 55%, var(--surface)) 60%, color-mix(in srgb, var(--joy-sun-soft) 60%, var(--surface))); box-shadow: var(--shadow); }
+.finder-cta { background: var(--grain), linear-gradient(120deg, color-mix(in srgb, var(--joy-sky-soft) 85%, var(--surface)), color-mix(in srgb, var(--joy-pink-soft) 60%, var(--surface))); }
+.how-num { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 8px 18px -10px rgba(44, 95, 216, .6); }
+.guide-mark, .fc-icon, .bot-face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .14), var(--glow-primary); }
+.path-card-title .lvl, .pb-level, .trap-num { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+
+/* The chat: a lit band on top, paper bubbles, glossy bubbles for what you write, a recessed dock for typing */
+.chat-top { background: var(--grain), linear-gradient(120deg, var(--joy-sky-soft), var(--joy-lav-soft) 55%, var(--joy-pink-soft)); border-bottom-color: var(--groove-dark); box-shadow: inset 0 1px 0 var(--sheen-low); }
+.msg .bubble { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface-2) 65%, var(--surface))); border: 1px solid var(--border); box-shadow: inset 0 1px 0 var(--sheen), var(--lift-sm); }
+.msg.me .bubble { background-image: var(--grain-tone), var(--gloss), var(--grad-primary); background-size: 180px 180px, 100% 100%, 100% 100%; background-blend-mode: soft-light, normal, normal;
+  border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .12), var(--lift-sm); }
+.chat-form { background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 55%, var(--surface)), var(--surface)); border-top-color: var(--groove-dark); box-shadow: inset 0 1px 0 var(--groove-light); }
+
+/* The "Talk it through" button: glossy, grainy, glowing */
+.chat-fab, .chat-fab:hover {
+  background-image: var(--grain-tone), linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 52%), linear-gradient(135deg, #5a48d6, #be185d);
+  background-size: 180px 180px, 100% 100%, 100% 100%; background-blend-mode: soft-light, normal, normal; }
+.chat-fab { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(40, 20, 80, .3), 0 14px 30px -12px rgba(90, 72, 214, .72); }
+.chat-fab:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(40, 20, 80, .3), 0 18px 34px -12px rgba(190, 24, 93, .7); }
+
+/* Blur softens the transitions: pages and reveals come into focus (only when motion is on) */
+:root[data-motion="full"] .rv { filter: blur(8px); }
+:root[data-motion="full"] .rv.in { filter: blur(0); transition: opacity .55s ease calc(var(--rv-i, 0) * 70ms), transform .65s cubic-bezier(.22, 1, .36, 1) calc(var(--rv-i, 0) * 70ms), filter .6s ease calc(var(--rv-i, 0) * 70ms); }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); filter: blur(4px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+
+/* Guard rails */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet { background: var(--surface); }
+  .toast { background: var(--text); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet, .toast, .drawer-backdrop, .palette-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet { background: var(--surface); }
+  .toast { background: var(--text); }
+  .drawer-backdrop, .palette-backdrop { background: rgba(0, 0, 0, .5); }
+  dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, .5); }
+}
+@media (prefers-contrast: more) {
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet, .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet { background: var(--surface); border-color: var(--border-strong); }
+  .toast { background: var(--text); }
+  .hero-blobs, .welcome-art::before, .welcome-art::after { display: none; }
+  body::before { background-image: none; }
+}
+@media (forced-colors: active) {
+  body::before, .hero-blobs, .welcome-art::before, .welcome-art::after { display: none; }
+  .site-header, .palette-panel, dialog, .consent, .drawer-panel, .eyebrow.sparkle, .btn.quiet, .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* A url() grain layer would make the browser keep the whole gradient stack; drop it so system colours take over. */
+  .btn.primary, .btn.primary:hover, .chat-fab, .chat-fab:hover, .msg.me .bubble, .path-card, .path-card.none, .line-hero, .finder-cta, .chat-top { background-image: none; }
+  /* Shapes drawn only by a gradient need a real edge and fill to stay visible. */
+  .chat-fab { background-color: Canvas; border: 2px solid LinkText; }
+  .msg.me .bubble { border: 1px solid CanvasText; }
+}
+@media print {
+  .hero-blobs, .welcome-art::before, .welcome-art::after { display: none !important; }
+  .btn, .chip, .card, .tile, .stat, .answer, input, select, textarea { box-shadow: none !important; }
+  .btn { background: none !important; }
+}
