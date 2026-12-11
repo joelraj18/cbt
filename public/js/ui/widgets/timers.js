@@ -4,9 +4,9 @@ import { icon } from '../../core/icons.js';
 import { fmtDuration } from '../../core/format.js';
 import { saveExercise } from '../save.js';
 
-const reduced = () => (document.documentElement.dataset.motion === 'reduced');
+export const reduced = () => (document.documentElement.dataset.motion === 'reduced');
 let audioCtx;
-function chime(freq = 660, dur = 0.25) {
+export function chime(freq = 660, dur = 0.25) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -17,7 +17,7 @@ function chime(freq = 660, dur = 0.25) {
     o.stop(audioCtx.currentTime + dur + 0.05);
   } catch { /* audio unavailable */ }
 }
-function speak(text, on) {
+export function speak(text, on) {
   if (!on || !('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; speechSynthesis.speak(u); } catch { /* ignore */ }
 }

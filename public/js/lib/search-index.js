@@ -10,8 +10,13 @@ import { TRAP_INFO } from '../data/traps.js';
 import { TOPICS } from '../data/selftalk.js';
 import { PROGRAMS } from '../data/programs.js';
 import { COURSES } from '../data/courses.js';
+import { READS } from '../data/reads/index.js';
+import { QUICK } from '../data/quick/index.js';
 
 const AREA_IDS = new Set(AREAS.map((a) => a.id));
+const strip = (s) => String(s || '').replace(/<[^>]+>/g, ' ');
+/** The terms a read puts in bold — its key ideas, e.g. "automatic thoughts". */
+const keyTerms = (paras) => paras.flatMap((p) => [...p.matchAll(/<strong>(.*?)<\/strong>/g)].map((m) => m[1]));
 export const PAGES = [
   { id: 'home', title: 'Home', url: '#/', summary: 'Start here: check in, choose an area and practise evidence-based CBT exercises.' },
   { id: 'today', title: 'Today — your daily CBT', url: '#/today', summary: 'Daily check-in, personalised practice for today, skill of the day, evening reflection, streaks and daily reminders.' },
@@ -28,6 +33,8 @@ export const PAGES = [
   { id: 'research', title: 'Research library', url: '#/research', summary: `${research.length} verified research papers behind every exercise, with plain-language summaries.` },
   { id: 'learn', title: 'What is CBT? A plain-language guide', url: '#/learn', summary: 'How thoughts, feelings, body and behaviour are linked, with everyday examples; thinking traps; glossary; FAQ.' },
   { id: 'traps', title: 'Thinking traps — examples and practice', url: '#/traps', summary: 'The 14 thinking traps (cognitive distortions) such as all-or-nothing thinking, mind reading and catastrophising, with 168 everyday examples and balanced replies, questions to ask, lines to say to yourself, a private thought checker and spot-the-trap practice.' },
+  { id: 'reads', title: '2-minute reads', url: '#/reads', summary: `${READS.length} short reads on how CBT works and how to use it, each with an everyday example and one small thing to try.` },
+  { id: '2min', title: '2-minute exercises', url: '#/2min', summary: `${QUICK.length} short guided exercises with a step-by-step timer and a worked example: breathing, worry, procrastination, habits, urges and more.` },
   { id: 'lines', title: 'Things to say to yourself — self-talk lines', url: '#/lines', summary: 'Hundreds of short, believable self-talk lines for every topic and moment: getting started, hard moments, setbacks, self-kindness, seeing it differently and keeping going. Save favourites or hear them with your name.' },
   { id: 'chat', title: 'CBT companion — private chat', url: '#/chat', summary: 'A private chatbot that walks you through a thought record, the worry tree, small steps and self-compassion, spots thinking traps and answers CBT questions. Optional on-device AI (WebLLM) and your own library of CBT workbook PDFs, read only on your device.' },
   { id: 'help', title: 'Get help now — crisis lines', url: '#/help', summary: 'Crisis lines and emergency numbers, and how to find a CBT therapist.' },
@@ -61,6 +68,11 @@ export function buildIndex() {
   COURSES.forEach((c) => e.add({ id: 'course:' + c.id, kind: 'page', area: c.area, title: `CBT course: ${c.name} (8 sessions)`, url: '#/course', summary: c.summary, tags: ['therapy', 'course', 'sessions'],
     body: [c.basis, ...c.modules.map((m) => `${m.title} ${m.learn} ${m.example}`)].join(' '), boost: 1.2 }));
   FAQ.forEach((f, i) => e.add({ id: 'faq:' + i, kind: 'learn', title: f.q, url: '#/learn?s=faq', tags: ['faq'], summary: f.a }));
+  // 2-minute reads and exercises: indexed on their key words (summary, example, take-aways), not every paragraph, to keep start-up fast.
+  READS.forEach((r) => e.add({ id: 'read:' + r.id, kind: 'read', area: AREA_IDS.has(r.topic) ? r.topic : null, title: r.title, url: `#/reads/${r.id}`, boost: 1.15,
+    tags: ['2-minute read', 'article', TOPICS[r.topic]?.name, ...keyTerms(r.body)], summary: r.summary, body: strip([r.example.title, r.example.text, r.try, r.remember].join(' ')) }));
+  QUICK.forEach((q) => e.add({ id: 'quick:' + q.id, kind: 'quick', area: AREA_IDS.has(q.topic) ? q.topic : null, title: q.title, url: `#/2min/${q.id}`, boost: 1.2,
+    tags: ['2-minute exercise', 'quick', TOPICS[q.topic]?.name], summary: q.summary, body: [q.when, ...q.steps.map((s) => s[0]), q.example.title, q.takeaway].join(' ') }));
   const stats = e.build();
   stats.totalMs = perf.now() - t0;
   engine = e; // store before announcing, so listeners never trigger a second build

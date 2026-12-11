@@ -12,6 +12,10 @@ import { linesForArea, linesFor } from '../lib/selftalk.js';
 import { getSelfTalk, linesBlock } from '../ui/selftalk.js';
 import { examplesFor } from '../lib/traps.js';
 import { exampleCard } from '../ui/traps.js';
+import { quickForTopic } from '../data/quick/index.js';
+import { readsForTopic } from '../data/reads/index.js';
+import { daySeed, pickSeeded } from '../lib/selftalk.js';
+import { twoMinBlock, getReadsDone, quickCounts } from '../ui/twomin.js';
 
 export async function areasView() {
   return {
@@ -37,6 +41,9 @@ export async function areaView({ params }) {
   const cycles = [{ id: a.id, name: a.short, ...a.cycle }];
   const st = await getSelfTalk();
   const myLines = linesForArea(a.id).slice(0, 4);
+  const readsDone = await getReadsDone();
+  const twoMin = twoMinBlock({ id: 'h-twomin', title: `Got two minutes? ${a.name}`, quick: pickSeeded(quickForTopic(a.id), daySeed() + 11, 3), reads: pickSeeded(readsForTopic(a.id), daySeed() + 5, 3),
+    done: readsDone, counts: quickCounts(), moreQuick: `#/2min?topic=${a.id}`, moreReads: `#/reads?topic=${a.id}` });
 
   const top = exs.slice(0, 6), rest = exs.slice(6);
   const card = (ex) => exerciseCard(ex, { stats: html`${a.startHere.includes(ex.id) ? html`<span class="badge ev-B">Start here</span>` : ''}${count(ex.id) ? html`<span>${icon('check', 'icon')} done ${count(ex.id)}×</span>` : ''}<span>${ex.frequency.split(';')[0]}</span>` });
@@ -62,6 +69,8 @@ export async function areaView({ params }) {
         ${rest.length ? html`<div class="grid" style="--min:280px;margin-top:14px">${rest.map(card)}</div>` : ''}
         ${cross.length ? html`<h3 style="margin-top:24px">Also useful for ${a.name.toLowerCase()}</h3><div class="grid" style="--min:260px">${cross.map((ex) => exerciseCard(ex))}</div>` : ''}</details>` : ''}
     </section>
+
+    ${twoMin}
 
     ${trapBlock(a)}
 

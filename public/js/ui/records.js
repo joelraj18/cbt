@@ -3,6 +3,9 @@ import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { ASSESSMENT_BY_ID, scoreAssessment } from '../data/assessments.js';
 import { fmtNum } from '../core/format.js';
 import { COURSE_BY_ID } from '../data/courses.js';
+import { QUICK_BY_ID } from '../data/quick/index.js';
+
+const FELT = { better: 'felt a bit better', same: 'felt about the same', worse: 'felt worse' };
 
 export function describeRecord(r) {
   if (r.kind === 'exercise' || r.kind === 'session') {
@@ -28,6 +31,11 @@ export function describeRecord(r) {
     const d = r.data || {};
     const c = COURSE_BY_ID[d.course];
     return { title: `CBT course · Session ${d.n ?? '?'}: ${d.title || ''}`.trim(), type: 'Course', summary: [c ? c.name : '', d.takeaway ? `Takeaway: ${String(d.takeaway).slice(0, 120)}` : d.problem ? String(d.problem).slice(0, 120) : '', d.helpful != null ? `helpful ${d.helpful}/10` : ''].filter(Boolean).join(' · '), url: `#/course/session/${d.n ?? ''}`, area: c?.area || r.area };
+  }
+  if (r.kind === 'quick') {
+    const d = r.data || {};
+    const q = QUICK_BY_ID[r.type];
+    return { title: q?.title || r.type, type: '2-minute exercise', summary: [FELT[d.felt] ? `Afterwards: ${FELT[d.felt]}` : '', d.note ? String(d.note).slice(0, 140) : ''].filter(Boolean).join(' · '), url: `#/2min/${r.type}`, area: r.area };
   }
   return { title: r.type, type: r.kind, summary: '', url: '#/journal', area: r.area };
 }

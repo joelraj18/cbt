@@ -10,6 +10,8 @@ import { pageHead } from '../ui/components.js';
 import { countLines } from '../lib/selftalk.js';
 import { allExamples } from '../lib/traps.js';
 import { THINKING_TRAPS } from '../data/learn.js';
+import { QUICK } from '../data/quick/index.js';
+import { READS } from '../data/reads/index.js';
 
 const tile = (href, ic, title, text) => html`<a class="tile" href="${href}"><span class="tile-icon" aria-hidden="true">${icon(ic)}</span><span class="tile-text"><strong>${title}</strong><span>${text}</span></span>${icon('arrow')}</a>`;
 
@@ -24,6 +26,8 @@ export async function exploreView() {
 
     <section class="section"><h2>Ways to work</h2>
       <div class="tile-grid">
+        ${tile('#/2min', 'timer', '2-minute exercises', `${QUICK.length} guided exercises with a timer and a worked example — for when you only have two minutes.`)}
+        ${tile('#/reads', 'book', '2-minute reads', `${READS.length} short reads on how CBT works, each with an everyday example and one thing to try.`)}
         ${tile('#/course', 'target', 'CBT courses', `${COURSES.length} courses of 8 weekly sessions, shaped like CBT with a therapist.`)}
         ${tile('#/programs', 'calendar', 'Daily programmes', `${PROGRAMS.length} programmes: one short lesson and task a day for 2–4 weeks.`)}
         ${tile('#/toolbox', 'leaf', 'Quick tools for hard moments', 'Breathing, grounding, urge surfing and more — no sign-up, no waiting.')}

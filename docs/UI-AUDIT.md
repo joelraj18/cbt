@@ -214,6 +214,17 @@ The third brief was about how great UI visuals are made: **gradients** to create
 - The hero lights float by moving only, with no per-frame blur.
 - The fonts grow from 36 KB to 66 KB for the roman, which is preloaded. The italic adds 80 KB and is only fetched on pages that use serif italics (the home page does).
 
+## Round 4: two-minute reads and exercises
+
+The brief was 75 two-minute reads and 75 two-minute exercises, each with an example. The design choices:
+
+- **Two clear libraries.** `#/reads` sits under Learn and `#/2min` under Explore. Each opens with *Today’s read* or *Today’s two minutes*, a progress count, topic chips with counts and a *Not read yet* or *Not tried yet* filter. Showing all topics at once groups the cards under topic headings, so 75 cards still have a shape.
+- **A read is one idea.** Four short paragraphs at a comfortable 68-character measure, then the everyday example, *Try this* and a take-away line. Research sits in a fold at the end, so it is one click deeper, as everywhere else on the site. *Mark as read* is a deliberate tap, not a guess from scrolling.
+- **The timer shows one step at a time.** The current step is shown large, with a 2:00 clock and the step list underneath. Exercises with a breathing step keep the breathing circle on screen from the start, so nothing jumps when breathing begins. On a phone, Start brings the clock into view. Focus moves to Pause, and then to *How do you feel now?* at the end. Each step change is announced to screen readers, and the ticking clock is not.
+- **Kind endings.** *Worse* is a valid answer: it saves, thanks the person, and offers quick tools, the companion and help, without confetti.
+- **Ads.** The timer pages are ad-free. Reads carry one in-article slot, except the read about getting more help, which shows crisis lines instead.
+- **Found on the way.** On phones the header’s *Get help now* button shows only its icon, and it had no accessible name. This was there from the first version. It now has one.
+
 ## Accessibility and quality results
 
 Latest results, from the round 3 pass:
@@ -221,6 +232,7 @@ Latest results, from the round 3 pass:
 | Check | Result |
 |---|---|
 | axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 40 key routes in light and dark, including `#/chat`, `#/traps` and `#/lines`. Also 0 on 9 routes with full motion (glass, grain and blur reveals all on) after animations settle, and 0 on the companion's AI mode (starting up, a reply with its sources open, and after a GPU failure) with a stand-in engine. |
+| Round 4 (two-minute pages) | **0 axe violations** on the reads and exercise lists, three reads, two timers (idle, running and finished), Today, Learn, an area page, Explore, Toolbox, Progress, Journal and search, in light and dark at 1280 px and 390 px (64 scans). **0 overflow** across 326 renders of every new page at 320 px and 375 px. |
 | Horizontal overflow | **0** across 248 page renders: every page, area, exercise, check-in, trap and programme, at 320 px (light) and 375 px (dark). |
 | Internal links | 0 broken |
 | Unit tests | **112 pass**, including 16 for the companion: crisis first even mid-exercise, the full thought record and its saved data, the worry tree, small steps, self-kindness, trap replies, retrieval from the guide and from a PDF, AI prompt building, routing, the AI download check and delete, and backups. |

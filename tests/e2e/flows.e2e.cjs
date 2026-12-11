@@ -323,6 +323,49 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.waitForTimeout(600);
   check('backup restored', (await count()) === before, `${before} entries`);
 
+  // 2-minute exercises: browse, run the guided timer, save how it felt; 2-minute reads: read, mark as read
+  await go('#/2min');
+  check('2-minute exercises: all 75 listed, grouped into 8 topics', (await page.locator('[data-list] .tm-card').count()) === 75 && (await page.locator('[data-list] .tm-group').count()) === 8);
+  await page.click('[data-topic="impulsiveness"]');
+  check('2-minute exercises: a topic filter narrows the list', (await page.locator('[data-list] .tm-card').count()) === 9);
+  await go('#/2min/surf-the-urge');
+  const urgeTitle = await page.evaluate(async () => (await import('./js/data/quick/index.js')).QUICK_BY_ID['surf-the-urge'].title);
+  const urgeBefore = await count('surf-the-urge');
+  await page.click('[data-start]');
+  await page.waitForTimeout(300);
+  const t1 = await page.evaluate(() => ({ step: document.querySelector('[data-step="0"]').getAttribute('aria-current'), pauseFocused: document.activeElement?.hasAttribute('data-pause'), now: document.querySelector('[data-now]').textContent }));
+  check('2-minute timer: Start begins step 1, shows it large and keeps focus on Pause', t1.step === 'step' && t1.pauseFocused && t1.now.length > 10, JSON.stringify(t1));
+  await page.click('[data-pause]');
+  const clockA = await page.textContent('[data-clock]');
+  await page.waitForTimeout(1300);
+  check('2-minute timer: Pause stops the clock', (await page.textContent('[data-clock]')) === clockA && /Resume/.test(await page.textContent('[data-pause]')));
+  await page.click('[data-pause]');
+  const nSteps = await page.locator('[data-step]').count();
+  for (let i = 0; i < nSteps; i++) { await page.click('[data-skip]'); await page.waitForTimeout(60); }
+  check('2-minute timer: after the last step it asks “How do you feel now?”', (await page.isVisible('[data-after]')) && (await page.evaluate(() => document.activeElement?.hasAttribute('data-after-head'))));
+  await page.click('[data-felt="better"]');
+  await page.fill('#qx-note', 'The urge peaked and faded');
+  await page.click('[data-after] button[type=submit]');
+  await page.waitForTimeout(400);
+  check('2-minute timer: the session is saved with how it felt', (await count('surf-the-urge')) === urgeBefore + 1 && (await page.isVisible('[data-saved]')));
+  await go('#/journal');
+  check('journal lists the 2-minute exercise', await page.isVisible(`text=${urgeTitle}`));
+  await go('#/reads');
+  check('2-minute reads: all 75 listed', (await page.locator('[data-list] .tm-card').count()) === 75);
+  await go('#/reads/worry-appointment');
+  check('a read shows its everyday example, one thing to try and its research', (await page.isVisible('.tm-example')) && (await page.isVisible('.tm-try')) && (await page.locator('.tm-refs .ref-card').count()) >= 1);
+  await page.click('[data-mark]');
+  await page.waitForTimeout(300);
+  const readsDone = await page.evaluate(async () => (await (await import('./js/core/store.js')).store.kvGet('reads'))?.done || {});
+  check('marking a read as read is remembered on this device', !!readsDone['worry-appointment']);
+  await go('#/reads');
+  check('the reads list ticks off what has been read', (await page.locator('[data-list] .tm-done').count()) === 1);
+  await go('#/reads/when-to-get-more-help');
+  check('the read about getting more help shows crisis lines and no ad space', (await page.isVisible('.callout.crisis')) && (await page.locator('#main .ad-slot').count()) === 0);
+  await go('#/search?q=worry%20appointment');
+  await page.waitForTimeout(400);
+  check('search finds 2-minute reads and exercises', (await page.isVisible('[data-kinds] [data-kind="read"], [data-kinds] button:has-text("2-min reads")')) && (await page.isVisible('[data-kinds] button:has-text("2-min exercises")')));
+
   // Companion AI mode, with a stand-in for WebLLM (tests/e2e/fake-webllm.mjs) and a stub graphics adapter,
   // so start-up, streaming, notes, safety, Stop and a GPU failure run without a download or a real GPU.
   const aiCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
