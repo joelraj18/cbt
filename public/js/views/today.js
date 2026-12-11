@@ -19,7 +19,10 @@ import { routeOf } from '../lib/paths.js';
 import { SESSION_COUNT } from '../data/courses.js';
 import { pageHead, cite, levelBadge, areaChip, crisisCallout } from '../ui/components.js';
 import { celebrate, celebrateFrom } from '../ui/motion.js';
-import { lineOfDay } from '../lib/selftalk.js';
+import { lineOfDay, daySeed, pickSeeded } from '../lib/selftalk.js';
+import { quickForTopic, QUICK_BY_ID } from '../data/quick/index.js';
+import { readsForTopic } from '../data/reads/index.js';
+import { quickCard, readCard, quickCounts, getReadsDone, topicStyle } from '../ui/twomin.js';
 import { getSelfTalk, lineCard } from '../ui/selftalk.js';
 
 // Where to land after the page re-renders (e.g. straight to today's practice after checking in).
@@ -52,7 +55,7 @@ export async function todayView() {
   const checkin = todaysCheckin(records, now);
   const reflection = todaysReflection(records, now);
   const doneTypes = typesDoneToday(records, now);
-  const practisedToday = records.some((r) => r.kind === 'exercise' && dayKey(r.createdAt) === dayKey(now));
+  const practisedToday = records.some((r) => (r.kind === 'exercise' || r.kind === 'quick') && dayKey(r.createdAt) === dayKey(now));
   const prog = programProgress(programState, records, now);
   const pathProg = await syncPath();
   const pathRoute = pathProg?.level ? routeOf(pathProg.level.href) : null;
@@ -66,10 +69,19 @@ export async function todayView() {
   const flagged = recs.some((r) => r.kind === 'help');
   const st = await getSelfTalk();
   const todayLine = lineOfDay(now, { mood: checkin?.data?.mood ?? null, anxiety: checkin?.data?.anxiety ?? null, topic: pathProg?.path?.area || '' });
+  // Two minutes for you: the path's topic, else what today's check-in suggests, else an everyday skill.
+  const ci = checkin?.data || {};
+  const tmTopic = AREA_BY_ID[pathProg?.path?.area] ? pathProg.path.area : ci.anxiety != null && ci.anxiety >= 6 ? 'anxiety' : ci.mood != null && ci.mood <= 4 ? 'depression' : 'general';
+  const tmWhy = tmTopic === 'general' ? 'A quick skill and a short read — new each day.' : AREA_BY_ID[pathProg?.path?.area] ? `Picked for your path: ${AREA_BY_ID[tmTopic].name.toLowerCase()}.`
+    : tmTopic === 'anxiety' ? 'Picked because you noted some anxiety today.' : 'Picked because your mood is low today.';
+  const tmQuick = pickSeeded(quickForTopic(tmTopic), daySeed(now) + 17, 1)[0];
+  const tmRead = pickSeeded(readsForTopic(tmTopic), daySeed(now) + 23, 1)[0];
+  const readsDone = await getReadsDone();
+  const quickToday = [...new Set(records.filter((r) => r.kind === 'quick' && dayKey(r.createdAt) === dayKey(now)).map((r) => r.type))];
   perf.event('Planned your day', perf.now() - t0, `${recs.length} suggestions · streak ${stats.streak}`);
 
   const body = html`<div class="container">
-    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })} · about 10–15 minutes, one step at a time.` })}
+    ${pageHead({ title: `${greeting(now)}${stepsDone === 4 ? ' — all done today' : ''}`, lede: html`${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })} — <span class="lede-aside">about 10–15 minutes, one step at a time.</span>` })}
     ${flagged ? crisisCallout() : ''}
     ${stats.returningAfterGap ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} Welcome back</div><p style="margin:0">Missing a few days doesn’t undo your progress — in habit research, a missed day made no lasting difference ${cite('lally2010')}. The trick is not to miss twice: even a 2-minute check-in today keeps the habit alive.</p></div>` : ''}
     ${stats.milestone ? html`<div class="callout good" style="margin-bottom:16px"><div class="callout-title">${icon('sparkle')} ${stats.milestone}-day streak!</div><p style="margin:0">You have shown up ${stats.milestone} days in a row. Regular practice is what makes CBT work ${cite('mausbach2010')}.</p></div>` : ''}
@@ -91,7 +103,8 @@ export async function todayView() {
           <p class="muted small">${pathProg && !pathProg.finished ? 'Besides your path, these fit today — each one says why.' : 'Picked for you from your check-in and the time of day. Each one says why.'}</p>
           <div class="stack" style="--gap:10px">${recs.map((r) => recCard(r))}</div>
           ${doneTypes.size ? html`<p class="small" style="margin:14px 0 0"><strong>Done today:</strong> ${[...doneTypes].map((t, i) => html`${i ? ', ' : ''}<a href="#/exercise/${t}?tab=history">${EXERCISE_BY_ID[t]?.title || t}</a>`)}</p>` : ''}
-          <p class="small" style="margin:10px 0 0"><a href="#/toolbox">Quick tools</a> · <a href="#/explore">Explore</a> · <a href="#/plan">My weekly plan</a></p>
+          ${quickToday.length ? html`<p class="small" style="margin:8px 0 0"><strong>2-minute exercises today:</strong> ${quickToday.map((t, i) => html`${i ? ', ' : ''}<a href="#/2min/${t}">${QUICK_BY_ID[t]?.title || t}</a>`)}</p>` : ''}
+          <p class="small" style="margin:10px 0 0"><a href="#/2min">2-minute exercises</a> · <a href="#/toolbox">Quick tools</a> · <a href="#/explore">Explore</a> · <a href="#/plan">My weekly plan</a></p>
         </section>
 
         <section class="card" id="today-skill" aria-labelledby="h-skill">
@@ -122,6 +135,10 @@ export async function todayView() {
         ${todayLine ? html`<section class="today-line" aria-labelledby="h-todayline"><h2 class="h4" id="h-todayline">${icon('quote')} A line for today</h2>
           <ul class="line-grid" style="margin-top:8px">${lineCard(todayLine, st, { meta: false })}</ul>
           <a class="arrow-link small" href="#/lines"><span>More things to say to yourself</span>${icon('arrow')}</a></section>` : ''}
+        ${tmQuick && tmRead ? html`<section class="card flat tm-today" aria-labelledby="h-twomin" ${topicStyle(tmTopic)}><h2 class="h4" id="h-twomin">${icon('timer')} Two minutes for you</h2>
+          <p class="small muted" style="margin:0 0 10px">${tmWhy}</p>
+          <ul class="tm-list compact">${quickCard(tmQuick, { count: quickCounts()[tmQuick.id] || 0, showTopic: false })}${readCard(tmRead, { done: !!readsDone[tmRead.id], showTopic: false })}</ul>
+          <p class="small" style="margin:10px 0 0"><a href="#/2min">All 2-minute exercises</a> · <a href="#/reads">All 2-minute reads</a></p></section>` : ''}
         ${cp && pathProg?.path.kind !== 'course' ? courseCard(cp) : ''}
         ${prog && pathProg?.path.kind !== 'program' ? programCard(prog) : ''}
         <details class="card flat fold" data-fold="reminders"><summary><h2 class="h4" id="h-stay">${icon('calendar')} Reminders</h2></summary>

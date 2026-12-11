@@ -103,7 +103,8 @@ export function celebrateFrom(el, opts = {}) {
 
 /** Numbers that count up when they come into view: <span data-count="212">212</span>. */
 function countUps(root) {
-  const els = root.querySelectorAll('[data-count]');
+  // Only real numbers count up: a bare [data-count] is also used as a hook for live text (line totals, the breathing pacer).
+  const els = [...root.querySelectorAll('[data-count]')].filter((el) => /^\d+$/.test(el.dataset.count || ''));
   if (!els.length || isReduced() || typeof IntersectionObserver !== 'function') return;
   const obs = new IntersectionObserver((entries) => {
     for (const e of entries) {

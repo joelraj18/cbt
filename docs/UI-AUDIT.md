@@ -1,4 +1,4 @@
-# UI audits: calm redesign (round 1) and colourful re-audit (round 2)
+# UI audits: calm redesign (round 1), colourful re-audit (round 2), and light, glass and grain (round 3)
 
 *December 2026*
 
@@ -138,19 +138,109 @@ The second brief asked for animation and movement that "make the website look co
 | 10 | If the graphics chip failed mid-reply, the AI stayed switched on in settings, so a device that keeps failing would restart it on every visit. | Medium | A failure now switches the AI off, and the guide answers instead. The message says memory may be the cause and suggests the smaller size. |
 | 11 | The "recommended" badge stretched across the whole model card. | Low | It sits beside the model name. |
 
+## Round 3: light, glass and grain
+
+The third brief was about how great UI visuals are made: **gradients** to create light and depth, **blur** to soften transitions, and **texture** to bring the visuals to life. These are simple techniques, layered thoughtfully. A second set of notes came from a UI designer's advanced tips:
+- match the font to the brand;
+- find the gold in the font;
+- follow the logic of spacing;
+- do what is hard to do in a design tool;
+- borrow real-world materials;
+- use "design judo": emphasise one thing by styling another.
+
+**What changed:**
+- **Light (gradients).**
+  - The page has a soft sky light from the top and five faint coloured lights (sky, lavender, pink, sun, mint) behind everything.
+  - The home hero has a *prism light*: four large, soft primary-colour lights, mixed the way light mixes (multiply on the light theme, screen on the dark one). They are radial gradients rather than blurred shapes, which are cheaper to draw.
+  - A spectrum rim and a warm sun glow sit around the hero illustration.
+  - Every card is lit from above. The shared shadow tokens add a one-pixel top sheen, a faint darker bottom edge and layered soft shadows.
+- **Blur.**
+  - Content comes into focus as it scrolls into view (from an 8 px blur to sharp). Pages also blur out and in as you move between them. Both happen only when motion is on.
+  - **Frosted glass** is used on eight small or passing surfaces: the header, the hero's label pill, the *Just explore* button, search, dialogs, the consent banner, the phone menu and toasts. Each is built the way the designer described:
+    - background blur with a little extra saturation;
+    - a low-opacity fill tinted with the page colour;
+    - a white top sheen with no blur, and a softer bottom sheen;
+    - a convex white-to-transparent gradient.
+  - Behind search, dialogs and the phone menu, the page is blurred and dimmed.
+- **Texture.**
+  - A fine film grain covers the page. It comes from an inline SVG noise filter, so it needs no download.
+    - On the light theme the grain is tone-neutral, so it keeps the page warm instead of greying it.
+    - On the dark theme it shows as faint light speckles.
+  - Gradient surfaces get a soft-light grain. Their gradients don't band, and they feel printed rather than flat. These surfaces are:
+    - the main buttons;
+    - your own chat bubbles, and the floating chat button;
+    - the path card;
+    - the self-talk hero, the *Find my path* invitation and the companion's header.
+- **Real-world materials.**
+  - **Metal buttons.** A light-to-darker gradient in one hue, with dark text and a darker bottom edge. A tight shadow sits under the button and a larger soft one around it. A pressed button sinks into a well.
+  - **Glossy main buttons.** Grain, a gloss highlight and the brand gradient, with a bright top edge and a dark bottom edge.
+  - **Wells.** Text fields, drop-downs, the search box and progress bars are pressed into the page. Focus adds a ring around the well.
+  - **Indented dividers.** A darker top pixel over a lighter bottom pixel, because light comes from the sky. They are used on rules, tabs, step headers and footers, the trust line, pagers, dialog footers and the header's bottom edge.
+- **Design judo.** A dot grid sits under the hero and fades out towards the edges. It barely shows itself, but it makes the glass above it read as glass.
+- **Type, from the designer's tips.**
+  - *Font matched to the brand.* Fraunces is a warm, old-style serif with soft, slightly wonky details. It reads as trustworthy and human, and gentle rather than clinical. It is paired with the system sans for reading.
+  - *The gold in the font:*
+    - *Optical size.* Big headlines now use the font's display design, with finer contrast, instead of its small-text design.
+    - *Real italics for accents.* These are the hero's "better,", the rotating word, quotes in line cards, and the aside on the Today page.
+    - *Weights tuned to size.* 500 for display, 520 for small display and 540 for page headings.
+  - *Spacing logic:*
+    - Large headlines are tracked tighter (−1.8% to −2.4%) and set near 1.0 line height.
+    - Small uppercase labels move to the sans, with +7.5% tracking, because uppercase reads better in a sans than in a serif.
+    - Headlines wrap in balanced lines. Where the browser supports it, paragraphs avoid one-word last lines.
+  - *Em dashes and italics separate information.* For example: "Thursday, December 10 — *about 10–15 minutes, one step at a time.*"
+
+**Findings and fixes in this round:**
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 1 | Headings used Fraunces' small-text design at every size. The old font file had only the weight axis, fixed at the 9 pt optical size, so large headlines looked heavy and blunt. | Medium | Replaced with the full files (weight and optical size, roman and italic), with `font-optical-sizing: auto`. |
+| 2 | A stray "0" showed under the filters on the self-talk page (this bug was there before this round). The count-up animation treated every `[data-count]` as a number. The bare attribute is also a hook for live text, such as the line total and the breathing pacer, so that text was overwritten with 0. | Medium | Only numeric values count up. An end-to-end check now guards the line total. |
+| 3 | With no filter set, the line total read "383  lines", with a double space. | Low | Empty parts are now skipped. |
+| 4 | In forced colours (Windows contrast themes), the main buttons and the chat button kept their gradients, with the text on a backplate. The cause was the grain: it is a `url()` image, so Chromium kept the whole gradient stack. Separately, and before this round, the chat button's only shape was its gradient, so in forced colours just its text showed. | Medium | In forced colours, gradient surfaces drop their images and use system colours. The chat button and your own chat bubbles get a real border and fill. |
+
+**Guard rails:**
+
+| Setting | What happens |
+|---|---|
+| No backdrop blur in the browser | Glass surfaces become solid. |
+| `prefers-reduced-transparency` | Glass becomes solid, and the blurred backdrops become a plain dim. |
+| `prefers-contrast: more` | Glass becomes solid, with stronger borders. Grain, the dot grid, the hero lights and the illustration glows are off. |
+| Forced colours | Decoration is off and system colours take over (see finding 4). |
+| Reduced motion | No blur transitions, like all other motion. |
+| Print | Decoration and shadows are dropped. |
+
+**Cost:**
+- The grain and lights add no requests: the grain is inline SVG, and the lights are CSS gradients.
+- The hero lights float by moving only, with no per-frame blur.
+- The fonts grow from 36 KB to 66 KB for the roman, which is preloaded. The italic adds 80 KB and is only fetched on pages that use serif italics (the home page does).
+
+## Round 4: two-minute reads and exercises
+
+The brief was 75 two-minute reads and 75 two-minute exercises, each with an example. The design choices:
+
+- **Two clear libraries.** `#/reads` sits under Learn and `#/2min` under Explore. Each opens with *Today’s read* or *Today’s two minutes*, a progress count, topic chips with counts and a *Not read yet* or *Not tried yet* filter. Showing all topics at once groups the cards under topic headings, so 75 cards still have a shape.
+- **A read is one idea.** Four short paragraphs at a comfortable 68-character measure, then the everyday example, *Try this* and a take-away line. Research sits in a fold at the end, so it is one click deeper, as everywhere else on the site. *Mark as read* is a deliberate tap, not a guess from scrolling.
+- **The timer shows one step at a time.** The current step is shown large, with a 2:00 clock and the step list underneath. Exercises with a breathing step keep the breathing circle on screen from the start, so nothing jumps when breathing begins. On a phone, Start brings the clock into view. Focus moves to Pause, and then to *How do you feel now?* at the end. Each step change is announced to screen readers, and the ticking clock is not.
+- **Kind endings.** *Worse* is a valid answer: it saves, thanks the person, and offers quick tools, the companion and help, without confetti.
+- **Ads.** The timer pages are ad-free. Reads carry one in-article slot, except the read about getting more help, which shows crisis lines instead.
+- **Found on the way.** On phones the header’s *Get help now* button shows only its icon, and it had no accessible name. This was there from the first version. It now has one.
+
 ## Accessibility and quality results
 
-Latest results, from the round 2 re-audit:
+Latest results, from the round 3 pass:
 
 | Check | Result |
 |---|---|
-| axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 29 key routes in light and dark, including `#/chat`, `#/traps` and `#/lines`. Also 0 on 9 routes with full motion after animations settle, and 0 on the companion's AI mode (starting up, a reply with its sources open, and after a GPU failure) with a stand-in engine. |
+| axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 40 key routes in light and dark, including `#/chat`, `#/traps` and `#/lines`. Also 0 on 9 routes with full motion (glass, grain and blur reveals all on) after animations settle, and 0 on the companion's AI mode (starting up, a reply with its sources open, and after a GPU failure) with a stand-in engine. |
+| Round 4 (two-minute pages) | **0 axe violations** on the reads and exercise lists, three reads, two timers (idle, running and finished), Today, Learn, an area page, Explore, Toolbox, Progress, Journal and search, in light and dark at 1280 px and 390 px (64 scans). **0 overflow** across 326 renders of every new page at 320 px and 375 px. |
 | Horizontal overflow | **0** across 248 page renders: every page, area, exercise, check-in, trap and programme, at 320 px (light) and 375 px (dark). |
 | Internal links | 0 broken |
 | Unit tests | **112 pass**, including 16 for the companion: crisis first even mid-exercise, the full thought record and its saved data, the worry tree, small steps, self-kindness, trap replies, retrieval from the guide and from a PDF, AI prompt building, routing, the AI download check and delete, and backups. |
-| End-to-end flows | **67 of 67** pass. They include the thinking traps page and checker, self-talk lines, and a full companion thought record that saves a real record, shows crisis help and answers a question with its source. They also cover AI mode with a stand-in engine in place of WebLLM: progress, a streamed reply with formatting, note numbers and sources, crisis words kept from the model, *Stop*, a graphics-chip failure falling back to the guide, and the AI staying off afterwards. |
+| End-to-end flows | **68 of 68** pass. They include the thinking traps page and checker, self-talk lines (and a check that the line total keeps its number), and a full companion thought record that saves a real record, shows crisis help and answers a question with its source. They also cover AI mode with a stand-in engine in place of WebLLM: progress, a streamed reply with formatting, note numbers and sources, crisis words kept from the model, *Stop*, a graphics-chip failure falling back to the guide, and the AI staying off afterwards. |
 | Companion in a real browser | Guide mode, saving, the breathing pacer, flip cards, adding a PDF and answering from it, crisis mid-flow, reload persistence and export exclusion were all checked with no console errors. This ran under the production Content-Security-Policy, at 1280, 375 and 320 px. |
 | On-device AI | A real model (SmolLM2 360M, 195 MB) downloaded through the production CSP in about 6 seconds, then loaded and prepared on a software GPU in headless Chromium. Before, after and after deleting it, the download check matched WebLLM's own check. **Generating a reply could not be tested here.** In three runs, Chromium's software GPU crashed at the same point after 7 to 12 minutes without producing a word, even with a two-word prompt. AI mode itself was tested end to end with a stand-in engine (see *End-to-end flows*). Reply speed and quality still need real devices; see *Next steps*. |
+| Contrast and colour modes | High contrast, reduced transparency and forced colours were each rendered in light and dark. Glass turns solid, decoration switches off, and every button and chat bubble keeps a visible edge. |
+| Frosted glass | Background blur was checked in headless Chromium at 1× scale. Headless capture at 2× scale under-scales backdrop blur, on a minimal test page too, so 2× screenshots of the header are not representative. |
 | Motion | Under `prefers-reduced-motion` or *Calm*, all entrance animations, flip animations, confetti and the button bob are off. The breathing pacer keeps its timing and words but does not grow and shrink. |
 
 ## Design system summary
@@ -161,7 +251,14 @@ Latest results, from the round 2 re-audit:
   - A terracotta accent, used sparingly.
   - Round 2 adds a happy palette — sky, mint, sun, coral, pink and lavender — for tints, gradients, chips, cards and illustrations, each with a soft background and an "ink" text colour for light and dark.
   - All text meets AA contrast.
-- **Type.** System sans for reading, at 16 px with 1.65 line height. **Fraunces** (variable, self-hosted, 36 KB, SIL OFL 1.1) for page and section headings only.
+- **Type.**
+  - Reading text uses the system sans, at 16 px with 1.65 line height.
+  - Headings and italic accents use **Fraunces**, self-hosted under SIL OFL 1.1. It is variable in weight and optical size, with a roman (66 KB) and an italic (80 KB).
+  - Big headlines are tracked tighter. Small uppercase labels use the sans, with wide tracking.
+- **Light and materials.**
+  - Light comes from above: sheened cards, metal buttons, glossy main buttons, wells for inputs, and indented dividers.
+  - Glass is used only on small or passing surfaces.
+  - Fine grain covers the page and the gradient surfaces.
 - **Shape.** 18 / 12 / 8 px corner radii, soft layered shadows, 44 px or larger touch targets.
 - **Hierarchy.** One primary button per screen where possible. Secondary actions are *soft* or *ghost*. Optional content goes in folds.
 

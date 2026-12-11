@@ -108,7 +108,7 @@ export async function homeView() {
     const settings = (await store.kvGet('daily-settings', null)) || {};
     const ds = dailyStats(all, now, settings.weeklyGoal || 5);
     const ci = todaysCheckin(all, now), rf = todaysReflection(all, now);
-    const practised = all.some((r) => r.kind === 'exercise' && dayKey(r.createdAt) === dayKey(now));
+    const practised = all.some((r) => (r.kind === 'exercise' || r.kind === 'quick') && dayKey(r.createdAt) === dayKey(now));
     const stepsDone = [ci, practised, pref.get('skill-seen') === dayKey(now), rf].filter(Boolean).length;
     body = html`<div class="container">
       <section class="hero welcome returning">
