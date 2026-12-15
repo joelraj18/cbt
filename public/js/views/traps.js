@@ -13,10 +13,19 @@ import { exampleCard, trapStyle, flipCard } from '../ui/traps.js';
 import { celebrateFrom, isReduced } from '../ui/motion.js';
 
 const LIFE_IDS = new Set(LIFE.map(([k]) => k));
+/** Examples shown at first, and how many each "Show more" adds. */
+const PAGE = 12;
+
+/** The chosen trap's examples, filtered by part of life when that filter has any. */
+function examplesShown(state) {
+  const mine = examplesFor({ trap: state.t });
+  const life = state.life && mine.some((e) => e.life === state.life) ? state.life : '';
+  return { mine, life, shown: life ? mine.filter((e) => e.life === life) : mine };
+}
 
 export async function trapsView({ query = {} } = {}) {
   const st = await getSelfTalk();
-  const state = { t: TRAP_IDS.includes(query.t) ? query.t : TRAP_IDS[0], life: LIFE_IDS.has(query.life) ? query.life : '' };
+  const state = { t: TRAP_IDS.includes(query.t) ? query.t : TRAP_IDS[0], life: LIFE_IDS.has(query.life) ? query.life : '', more: 0 };
   const total = allExamples().length;
   const lineCount = countLines().trap;
 
@@ -73,7 +82,7 @@ export async function trapsView({ query = {} } = {}) {
     const setUrl = () => { try { history.replaceState(null, '', `#/traps?t=${state.t}${state.life ? `&life=${state.life}` : ''}`); } catch { /* ignore */ } };
     const drawDetail = () => { detailEl.innerHTML = String(detail(state, st)); };
     const choose = (id, scroll = true) => {
-      state.t = id;
+      state.t = id; state.more = 0;
       root.querySelectorAll('[data-trap]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trap === id)));
       drawDetail(); setUrl();
       if (scroll) { detailEl.scrollIntoView({ behavior: smooth(), block: 'start' }); detailEl.focus({ preventScroll: true }); }
@@ -136,9 +145,30 @@ export async function trapsView({ query = {} } = {}) {
       on(root, 'click', '[data-trap]', (e, b) => choose(b.dataset.trap)),
       on(root, 'click', '[data-trap-open]', (e, b) => choose(b.dataset.trapOpen)),
       on(root, 'click', '[data-life]', (e, b) => {
-        state.life = b.dataset.life; setUrl();
+        state.life = b.dataset.life; state.more = 0; setUrl();
         drawDetail();
         detailEl.querySelector(`[data-life="${state.life}"]`)?.focus({ preventScroll: true });
+      }),
+      // Show the next batch of examples. New cards follow "Show all balanced thoughts", and focus moves to the first of them.
+      on(root, 'click', '[data-more]', (e, b) => {
+        const grid = detailEl.querySelector('[data-exc-grid]');
+        const { shown } = examplesShown(state);
+        const have = grid.children.length;
+        const batch = shown.slice(have, have + PAGE);
+        if (!batch.length) return;
+        grid.insertAdjacentHTML('beforeend', batch.map((x) => String(exampleCard(x))).join(''));
+        state.more = have + batch.length;
+        const added = [...grid.children].slice(have);
+        if (detailEl.querySelector('[data-flip-all]')?.getAttribute('aria-pressed') === 'true') added.forEach((c) => flipCard(c, true));
+        const left = shown.length - state.more;
+        if (left > 0) {
+          b.querySelector('[data-more-label]').textContent = `Show ${Math.min(PAGE, left)} more`;
+          detailEl.querySelector('[data-more-count]').textContent = `Showing ${state.more} of ${shown.length}`;
+        }
+        added[0].tabIndex = -1;
+        added[0].focus({ preventScroll: true });
+        added[0].scrollIntoView({ behavior: smooth(), block: 'nearest' });
+        if (left <= 0) b.closest('.exc-more')?.remove();
       }),
       on(root, 'click', '[data-flip-all]', (e, b) => {
         const toBack = b.getAttribute('aria-pressed') !== 'true';
@@ -171,10 +201,10 @@ function detail(state, st) {
   const t = TRAP_BY_ID[state.t];
   const info = TRAP_INFO[state.t];
   const i = TRAP_IDS.indexOf(state.t);
-  const mine = examplesFor({ trap: state.t });
+  const { mine, life, shown } = examplesShown(state);
   const count = (k) => mine.filter((e) => e.life === k).length;
-  const life = state.life && count(state.life) ? state.life : '';
-  const shown = life ? mine.filter((e) => e.life === life) : mine;
+  const visible = shown.slice(0, Math.max(PAGE, state.more || 0));
+  const left = shown.length - visible.length;
   const prev = TRAP_BY_ID[TRAP_IDS[(i - 1 + TRAP_IDS.length) % TRAP_IDS.length]];
   const next = TRAP_BY_ID[TRAP_IDS[(i + 1) % TRAP_IDS.length]];
   return html`<article class="trap-detail card section" style="${trapStyle(state.t)}" aria-labelledby="h-trap">
@@ -194,7 +224,9 @@ function detail(state, st) {
       <button type="button" class="chip" data-life="" aria-pressed="${String(!life)}">All (${mine.length})</button>
       ${LIFE.filter(([k]) => count(k)).map(([k, name]) => html`<button type="button" class="chip" data-life="${k}" aria-pressed="${String(life === k)}">${name} (${count(k)})</button>`)}
     </div>
-    <ul class="exc-grid">${shown.map((e) => exampleCard(e))}</ul>
+    <ul class="exc-grid" data-exc-grid>${visible.map((e) => exampleCard(e))}</ul>
+    ${left > 0 ? html`<div class="exc-more"><button type="button" class="btn soft" data-more aria-describedby="exc-more-count">${icon('plus')}<span data-more-label>Show ${Math.min(PAGE, left)} more</span></button>
+      <span class="small muted" id="exc-more-count" data-more-count>Showing ${visible.length} of ${shown.length}</span></div>` : ''}
     <h3 class="h4" style="margin-top:22px">${icon('quote')} Say this to yourself</h3>
     <ul class="line-grid">${trapLineObjects(state.t).map((l) => lineCard(l, st, { meta: false }))}</ul>
     <nav class="trap-pager" aria-label="Other thinking traps">

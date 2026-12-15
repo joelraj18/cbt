@@ -252,6 +252,23 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   // thinking traps
   await go('#/traps');
   check('thinking traps page lists 14 traps with examples', (await page.locator('.trap-tile').count()) === 14 && (await page.locator('.trap-detail .exc').count()) >= 6);
+  const cards = () => page.locator('.trap-detail .exc').count();
+  const firstCards = await cards();
+  const moreLabel = ((await page.textContent('[data-more-label]')) || '').trim();
+  check('trap examples start with 12 cards and a Show more button', firstCards === 12 && /^Show 12 more$/.test(moreLabel), `${firstCards} · ${moreLabel}`);
+  await page.click('[data-flip-all]'); await page.waitForTimeout(200);
+  await page.click('[data-more]'); await page.waitForTimeout(300);
+  const added = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[data-exc-grid] > .exc')];
+    return { n: all.length, focus: all.indexOf(document.activeElement), flipped: all.slice(12).every((c) => c.querySelector('.exc-front').hidden),
+      count: document.querySelector('[data-more-count]')?.textContent.trim() };
+  });
+  check('Show more adds 12, moves focus to the first new card and keeps balanced thoughts showing',
+    added.n === 24 && added.focus === 12 && added.flipped && added.count === 'Showing 24 of 36', JSON.stringify(added));
+  await page.click('[data-more]'); await page.waitForTimeout(300);
+  check('every example can be shown, then the button goes', (await cards()) === 36 && (await page.locator('[data-more]').count()) === 0);
+  await page.click('[data-trap="labelling"]'); await page.waitForTimeout(400);
+  check('choosing another trap starts again at 12 cards', (await cards()) === 12);
   await page.fill('#tc-text', 'Everyone thinks I am useless and I will never get better');
   await page.click('[data-check] button[type=submit]');
   await page.waitForTimeout(200);

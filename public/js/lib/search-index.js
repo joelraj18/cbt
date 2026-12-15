@@ -17,6 +17,7 @@ const AREA_IDS = new Set(AREAS.map((a) => a.id));
 const strip = (s) => String(s || '').replace(/<[^>]+>/g, ' ');
 /** The terms a read puts in bold — its key ideas, e.g. "automatic thoughts". */
 const keyTerms = (paras) => paras.flatMap((p) => [...p.matchAll(/<strong>(.*?)<\/strong>/g)].map((m) => m[1]));
+const TRAP_EXAMPLES = Object.values(TRAP_INFO).reduce((n, i) => n + i.examples.length, 0);
 export const PAGES = [
   { id: 'home', title: 'Home', url: '#/', summary: 'Start here: check in, choose an area and practise evidence-based CBT exercises.' },
   { id: 'today', title: 'Today — your daily CBT', url: '#/today', summary: 'Daily check-in, personalised practice for today, skill of the day, evening reflection, streaks and daily reminders.' },
@@ -32,7 +33,7 @@ export const PAGES = [
   { id: 'reports', title: 'Progress reports', url: '#/reports', summary: 'Charts, trends, reliable change and personalised insights from your data, with research context. Print or export.' },
   { id: 'research', title: 'Research library', url: '#/research', summary: `${research.length} verified research papers behind every exercise, with plain-language summaries.` },
   { id: 'learn', title: 'What is CBT? A plain-language guide', url: '#/learn', summary: 'How thoughts, feelings, body and behaviour are linked, with everyday examples; thinking traps; glossary; FAQ.' },
-  { id: 'traps', title: 'Thinking traps — examples and practice', url: '#/traps', summary: 'The 14 thinking traps (cognitive distortions) such as all-or-nothing thinking, mind reading and catastrophising, with 168 everyday examples and balanced replies, questions to ask, lines to say to yourself, a private thought checker and spot-the-trap practice.' },
+  { id: 'traps', title: 'Thinking traps — examples and practice', url: '#/traps', summary: `The ${THINKING_TRAPS.length} thinking traps (cognitive distortions) such as all-or-nothing thinking, mind reading and catastrophising, with ${TRAP_EXAMPLES} everyday examples and balanced replies, questions to ask, lines to say to yourself, a private thought checker and spot-the-trap practice.` },
   { id: 'reads', title: '2-minute reads', url: '#/reads', summary: `${READS.length} short reads on how CBT works and how to use it, each with an everyday example and one small thing to try.` },
   { id: '2min', title: '2-minute exercises', url: '#/2min', summary: `${QUICK.length} short guided exercises with a step-by-step timer and a worked example: breathing, worry, procrastination, habits, urges and more.` },
   { id: 'lines', title: 'Things to say to yourself — self-talk lines', url: '#/lines', summary: 'Hundreds of short, believable self-talk lines for every topic and moment: getting started, hard moments, setbacks, self-kindness, seeing it differently and keeping going. Save favourites or hear them with your name.' },

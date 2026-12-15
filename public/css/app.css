@@ -1295,6 +1295,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 .trap-ex-head { margin-top: 22px; flex-wrap: wrap; gap: 10px; }
 .trap-ex-head h3 { display: flex; align-items: center; gap: 8px; }
 .life-chips { margin: 10px 0 14px; }
+.exc-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; }
 .trap-pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
 
 /* Example cards that turn over */
@@ -1302,6 +1303,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 .exc { --tc: var(--c-blue); --tcs: var(--joy-sky-soft); margin: 0; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid color-mix(in srgb, var(--tc) 35%, var(--border)); box-shadow: var(--shadow); transform-origin: center; }
 .exc-face { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 14px 16px; }
 .exc-face[hidden] { display: none; }
+.exc:focus { outline: none; }
+.exc:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .exc-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 1.2em; }
 .exc-trap { font-size: .8rem; font-weight: 700; color: var(--text); text-decoration-color: var(--tc); }
 .exc-life { margin-left: auto; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }

@@ -225,6 +225,14 @@ The brief was 75 two-minute reads and 75 two-minute exercises, each with an exam
 - **Ads.** The timer pages are ad-free. Reads carry one in-article slot, except the read about getting more help, which shows crisis lines instead.
 - **Found on the way.** On phones the header’s *Get help now* button shows only its icon, and it had no accessible name. This was there from the first version. It now has one.
 
+## Round 5: three times the thinking-trap examples
+
+Each trap went from 12 to 36 everyday examples, 504 in all, with at least 3 from every part of life. The design choices:
+
+- **12 at a time.** A trap shows its first 12 cards, then *Show 12 more* with a *Showing 24 of 36* count beside it, so the page does not become a wall of 36 cards. Focus moves to the first new card, and new cards follow *Show all balanced thoughts* if it is on. Choosing a part of life shows all of its cards (3 to 5), and choosing another trap starts again at 12.
+- **A fair quiz.** *Spot the trap* never offers a near-twin as a wrong answer, but 23 older thoughts also contained the tell-tale words of an unrelated trap (for example “everyone” or “ruined”), so a “wrong” answer could also be right. Those 23 were reworded, and a unit test now checks all 504.
+- **Cost.** The trap data grows by 23 KB gzipped. Time to a ready page is unchanged (215 ms median); the search index, built after the page is ready, takes about 12 ms longer.
+
 ## Accessibility and quality results
 
 Latest results, from the round 3 pass:
@@ -233,6 +241,7 @@ Latest results, from the round 3 pass:
 |---|---|
 | axe-core (WCAG 2.0/2.1/2.2 A and AA, plus best practice) | **0 violations** on 40 key routes in light and dark, including `#/chat`, `#/traps` and `#/lines`. Also 0 on 9 routes with full motion (glass, grain and blur reveals all on) after animations settle, and 0 on the companion's AI mode (starting up, a reply with its sources open, and after a GPU failure) with a stand-in engine. |
 | Round 4 (two-minute pages) | **0 axe violations** on the reads and exercise lists, three reads, two timers (idle, running and finished), Today, Learn, an area page, Explore, Toolbox, Progress, Journal and search, in light and dark at 1280 px and 390 px (64 scans). **0 overflow** across 326 renders of every new page at 320 px and 375 px. |
+| Round 5 (thinking traps) | **0 axe violations** on `#/traps` with 12 cards and with all 36 turned over, in light and dark at 1280 px and 390 px. **0 overflow** with every trap fully expanded at 320 px and 375 px. |
 | Horizontal overflow | **0** across 248 page renders: every page, area, exercise, check-in, trap and programme, at 320 px (light) and 375 px (dark). |
 | Internal links | 0 broken |
 | Unit tests | **112 pass**, including 16 for the companion: crisis first even mid-exercise, the full thought record and its saved data, the worry tree, small steps, self-kindness, trap replies, retrieval from the guide and from a PDF, AI prompt building, routing, the AI download check and delete, and backups. |
