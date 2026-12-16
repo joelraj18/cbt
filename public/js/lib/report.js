@@ -24,6 +24,8 @@ export function overview(recs, now = new Date()) {
   const st = streaks(recs.map((r) => r.createdAt), now);
   return {
     entries: recs.length, exercises: ex.length,
+    quick: recs.filter((r) => r.kind === 'quick').length,
+    quickBetter: recs.filter((r) => r.kind === 'quick' && r.data?.felt === 'better').length,
     checkins: recs.filter((r) => r.kind === 'assessment').length,
     moods: recs.filter((r) => r.kind === 'mood').length,
     reflections: recs.filter((r) => r.kind === 'daily').length,

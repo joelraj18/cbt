@@ -9,7 +9,7 @@ import { getEngine, buildPersonalIndex } from '../lib/search-index.js';
 import { pageHead, segs, adSlot } from '../ui/components.js';
 import { describeRecord } from '../ui/records.js';
 
-const KINDS = [['', 'Everything'], ['exercise', 'Exercises'], ['research', 'Research'], ['area', 'Areas'], ['learn', 'Learn'], ['check-in', 'Check-ins'], ['page', 'Pages']];
+const KINDS = [['', 'Everything'], ['exercise', 'Exercises'], ['quick', '2-min exercises'], ['read', '2-min reads'], ['research', 'Research'], ['area', 'Areas'], ['learn', 'Learn'], ['check-in', 'Check-ins'], ['page', 'Pages']];
 const KIND_LABEL = Object.fromEntries(KINDS);
 
 export async function searchView({ query }) {

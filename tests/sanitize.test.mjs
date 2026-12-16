@@ -55,3 +55,17 @@ test('your path survives a backup round-trip; broken or crafted paths are droppe
     assert.equal(r.data.kv.length, 0, JSON.stringify(bad));
   }
 });
+
+test('2-minute exercises and the reads list survive a backup; unknown or crafted ones are dropped', () => {
+  const { data, report } = sanitizeBackup({ ...base, records: [
+    { id: 'q1', kind: 'quick', type: 'long-exhale', area: 'anxiety', createdAt: '2026-12-01T10:00:00Z', data: { felt: 'better', note: 'Calmer', seconds: '120', extra: '<img src=x>' } },
+    { id: 'q2', kind: 'quick', type: 'not-a-real-exercise', createdAt: '2026-12-01T10:00:00Z', data: {} },
+    { id: 'q3', kind: 'quick', type: 'surf-the-urge', createdAt: '2026-12-02T10:00:00Z', data: { felt: '<script>', seconds: 99999, note: 7 } },
+  ], kv: [{ key: 'reads', value: { done: { 'thoughts-are-guesses': '2026-12-01T10:00:00Z', 'made-up-read': '2026-12-01T10:00:00Z', 'how-not-why': 'yesterday' } } }] });
+  assert.equal(report.kept, 2);
+  assert.equal(report.dropped, 1);
+  assert.deepEqual(data.records[0].data, { felt: 'better', note: 'Calmer', seconds: 120 });
+  assert.deepEqual(data.records[0].metrics, { felt: 1, seconds: 120 });
+  assert.deepEqual(data.records[1].data, { felt: null, note: '', seconds: null });
+  assert.deepEqual(data.kv, [{ key: 'reads', value: { done: { 'thoughts-are-guesses': '2026-12-01T10:00:00Z' } } }]);
+});

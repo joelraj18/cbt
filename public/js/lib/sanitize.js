@@ -5,9 +5,11 @@
 import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { ASSESSMENT_BY_ID } from '../data/assessments.js';
 import { COURSE_BY_ID } from '../data/courses.js';
+import { QUICK_BY_ID } from '../data/quick/index.js';
+import { READ_BY_ID } from '../data/reads/index.js';
 
-const KINDS = new Set(['exercise', 'assessment', 'mood', 'session', 'daily', 'course']);
-const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history|path|path-history|selftalk|chat-settings)$/;
+const KINDS = new Set(['exercise', 'assessment', 'mood', 'session', 'daily', 'course', 'quick']);
+const KV_KEY = /^(tool:(ladders|habits|matrix|worries)|plan|safety-plan|daily-settings|program|program-history|course|course-history|path|path-history|selftalk|chat-settings|reads)$/;
 const PATH_KINDS = new Set(['gentle', 'quick', 'course', 'program']);
 const isISO = (v) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
 
@@ -33,7 +35,15 @@ function cleanChatSettings(v) {
   const o = v && typeof v === 'object' ? v : {};
   return { ai: o.ai === true, choice: CHAT_MODELS.has(o.choice) ? o.choice : 'balanced' };
 }
-const KV_CLEAN = { path: (v) => cleanPath(v), selftalk: cleanSelfTalk, 'chat-settings': cleanChatSettings };
+/** Which 2-minute reads were marked as read: known ids only, each with a date. */
+function cleanReads(v) {
+  const done = {};
+  const src = v && typeof v.done === 'object' && v.done ? v.done : {};
+  for (const [id, d] of Object.entries(src).slice(0, 500)) if (READ_BY_ID[id] && isISO(d)) done[id] = d;
+  return { done };
+}
+const FEELINGS = new Set(['better', 'same', 'worse']);
+const KV_CLEAN = { path: (v) => cleanPath(v), selftalk: cleanSelfTalk, 'chat-settings': cleanChatSettings, reads: cleanReads };
 const MAX_STRING = 20000, MAX_ARRAY = 500, MAX_KEYS = 200, MAX_DEPTH = 6;
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -81,7 +91,8 @@ export function sanitizeBackup(input) {
       && KINDS.has(kind) && type && !Number.isNaN(created.getTime())
       && ((kind !== 'exercise' && kind !== 'session') || EXERCISE_BY_ID[type])
       && (kind !== 'assessment' || ASSESSMENT_BY_ID[type])
-      && (kind !== 'course' || type === 'session');
+      && (kind !== 'course' || type === 'session')
+      && (kind !== 'quick' || QUICK_BY_ID[type]);
     if (!ok) { report.dropped++; continue; }
     seen.add(r.id);
     const data = cleanValue(r.data) || {};
@@ -100,6 +111,13 @@ export function sanitizeBackup(input) {
       for (const k of ['helpful', 'safety']) if (k in data) data[k] = toNum(data[k]);
       if (!COURSE_BY_ID[data.course] || !(data.n >= 1 && data.n <= 8)) { report.dropped++; seen.delete(r.id); continue; }
       metrics = { helpful: data.helpful ?? null, adherence: toNum(r.metrics?.adherence) };
+    } else if (kind === 'quick') {
+      const felt = FEELINGS.has(data.felt) ? data.felt : null;
+      const seconds = toNum(data.seconds);
+      const clean = { felt, note: typeof data.note === 'string' ? data.note.slice(0, 1000) : '', seconds: seconds != null && seconds >= 0 && seconds <= 3600 ? Math.round(seconds) : null };
+      Object.keys(data).forEach((k) => delete data[k]);
+      Object.assign(data, clean);
+      metrics = { felt: felt === 'better' ? 1 : felt === 'same' ? 0 : felt === 'worse' ? -1 : null, seconds: clean.seconds };
     } else if (kind === 'mood') {
       for (const k of ['mood', 'anxiety', 'energy', 'sleep']) if (k in data) data[k] = toNum(data[k]);
       for (const k of ['emotions', 'activities']) data[k] = Array.isArray(data[k]) ? data[k].filter((x) => typeof x === 'string') : [];

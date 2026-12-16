@@ -252,6 +252,23 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   // thinking traps
   await go('#/traps');
   check('thinking traps page lists 14 traps with examples', (await page.locator('.trap-tile').count()) === 14 && (await page.locator('.trap-detail .exc').count()) >= 6);
+  const cards = () => page.locator('.trap-detail .exc').count();
+  const firstCards = await cards();
+  const moreLabel = ((await page.textContent('[data-more-label]')) || '').trim();
+  check('trap examples start with 12 cards and a Show more button', firstCards === 12 && /^Show 12 more$/.test(moreLabel), `${firstCards} · ${moreLabel}`);
+  await page.click('[data-flip-all]'); await page.waitForTimeout(200);
+  await page.click('[data-more]'); await page.waitForTimeout(300);
+  const added = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[data-exc-grid] > .exc')];
+    return { n: all.length, focus: all.indexOf(document.activeElement), flipped: all.slice(12).every((c) => c.querySelector('.exc-front').hidden),
+      count: document.querySelector('[data-more-count]')?.textContent.trim() };
+  });
+  check('Show more adds 12, moves focus to the first new card and keeps balanced thoughts showing',
+    added.n === 24 && added.focus === 12 && added.flipped && added.count === 'Showing 24 of 36', JSON.stringify(added));
+  await page.click('[data-more]'); await page.waitForTimeout(300);
+  check('every example can be shown, then the button goes', (await cards()) === 36 && (await page.locator('[data-more]').count()) === 0);
+  await page.click('[data-trap="labelling"]'); await page.waitForTimeout(400);
+  check('choosing another trap starts again at 12 cards', (await cards()) === 12);
   await page.fill('#tc-text', 'Everyone thinks I am useless and I will never get better');
   await page.click('[data-check] button[type=submit]');
   await page.waitForTimeout(200);
@@ -260,6 +277,9 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   // self-talk lines
   await go('#/lines');
   check('self-talk lines page shows lines', (await page.locator('.line-card').count()) >= 10);
+  await page.waitForTimeout(1200); // longer than any count-up animation
+  const lineTotal = ((await page.textContent('#main .search-stats[data-count]')) || '').trim();
+  check('line total keeps its real number (no count-up to “0”)', /^[1-9]\d* (.+ )?lines?$/.test(lineTotal), lineTotal);
 
   // CBT companion (guide mode — no download needed)
   await go('#/chat');
@@ -319,6 +339,49 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await page.click('dialog button[value=ok]');
   await page.waitForTimeout(600);
   check('backup restored', (await count()) === before, `${before} entries`);
+
+  // 2-minute exercises: browse, run the guided timer, save how it felt; 2-minute reads: read, mark as read
+  await go('#/2min');
+  check('2-minute exercises: all 75 listed, grouped into 8 topics', (await page.locator('[data-list] .tm-card').count()) === 75 && (await page.locator('[data-list] .tm-group').count()) === 8);
+  await page.click('[data-topic="impulsiveness"]');
+  check('2-minute exercises: a topic filter narrows the list', (await page.locator('[data-list] .tm-card').count()) === 9);
+  await go('#/2min/surf-the-urge');
+  const urgeTitle = await page.evaluate(async () => (await import('./js/data/quick/index.js')).QUICK_BY_ID['surf-the-urge'].title);
+  const urgeBefore = await count('surf-the-urge');
+  await page.click('[data-start]');
+  await page.waitForTimeout(300);
+  const t1 = await page.evaluate(() => ({ step: document.querySelector('[data-step="0"]').getAttribute('aria-current'), pauseFocused: document.activeElement?.hasAttribute('data-pause'), now: document.querySelector('[data-now]').textContent }));
+  check('2-minute timer: Start begins step 1, shows it large and keeps focus on Pause', t1.step === 'step' && t1.pauseFocused && t1.now.length > 10, JSON.stringify(t1));
+  await page.click('[data-pause]');
+  const clockA = await page.textContent('[data-clock]');
+  await page.waitForTimeout(1300);
+  check('2-minute timer: Pause stops the clock', (await page.textContent('[data-clock]')) === clockA && /Resume/.test(await page.textContent('[data-pause]')));
+  await page.click('[data-pause]');
+  const nSteps = await page.locator('[data-step]').count();
+  for (let i = 0; i < nSteps; i++) { await page.click('[data-skip]'); await page.waitForTimeout(60); }
+  check('2-minute timer: after the last step it asks “How do you feel now?”', (await page.isVisible('[data-after]')) && (await page.evaluate(() => document.activeElement?.hasAttribute('data-after-head'))));
+  await page.click('[data-felt="better"]');
+  await page.fill('#qx-note', 'The urge peaked and faded');
+  await page.click('[data-after] button[type=submit]');
+  await page.waitForTimeout(400);
+  check('2-minute timer: the session is saved with how it felt', (await count('surf-the-urge')) === urgeBefore + 1 && (await page.isVisible('[data-saved]')));
+  await go('#/journal');
+  check('journal lists the 2-minute exercise', await page.isVisible(`text=${urgeTitle}`));
+  await go('#/reads');
+  check('2-minute reads: all 75 listed', (await page.locator('[data-list] .tm-card').count()) === 75);
+  await go('#/reads/worry-appointment');
+  check('a read shows its everyday example, one thing to try and its research', (await page.isVisible('.tm-example')) && (await page.isVisible('.tm-try')) && (await page.locator('.tm-refs .ref-card').count()) >= 1);
+  await page.click('[data-mark]');
+  await page.waitForTimeout(300);
+  const readsDone = await page.evaluate(async () => (await (await import('./js/core/store.js')).store.kvGet('reads'))?.done || {});
+  check('marking a read as read is remembered on this device', !!readsDone['worry-appointment']);
+  await go('#/reads');
+  check('the reads list ticks off what has been read', (await page.locator('[data-list] .tm-done').count()) === 1);
+  await go('#/reads/when-to-get-more-help');
+  check('the read about getting more help shows crisis lines and no ad space', (await page.isVisible('.callout.crisis')) && (await page.locator('#main .ad-slot').count()) === 0);
+  await go('#/search?q=worry%20appointment');
+  await page.waitForTimeout(400);
+  check('search finds 2-minute reads and exercises', (await page.isVisible('[data-kinds] [data-kind="read"], [data-kinds] button:has-text("2-min reads")')) && (await page.isVisible('[data-kinds] button:has-text("2-min exercises")')));
 
   // Companion AI mode, with a stand-in for WebLLM (tests/e2e/fake-webllm.mjs) and a stub graphics adapter,
   // so start-up, streaming, notes, safety, Stop and a GPU failure run without a download or a real GPU.

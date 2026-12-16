@@ -9,7 +9,7 @@ import { AREAS } from '../public/js/data/areas.js';
 const LIFE_IDS = new Set(LIFE.map(([k]) => k));
 const AREA_IDS = new Set(AREAS.map((a) => a.id));
 
-test('every thinking trap has the full set: names, why, questions, signs, 12 examples and 8 lines', () => {
+test('every thinking trap has the full set: names, why, questions, signs, 36 examples and 8 lines', () => {
   assert.equal(Object.keys(TRAP_INFO).length, THINKING_TRAPS.length);
   for (const t of THINKING_TRAPS) {
     const i = TRAP_INFO[t.id];
@@ -18,29 +18,38 @@ test('every thinking trap has the full set: names, why, questions, signs, 12 exa
     assert.ok(i.questions.length >= 4, t.id);
     assert.ok(i.signs.length >= 2, t.id);
     assert.ok(i.cue instanceof RegExp && i.cue.flags.includes('g'), t.id);
-    assert.ok(i.examples.length >= 12, `${t.id}: ${i.examples.length} examples`);
+    assert.ok(i.examples.length >= 36, `${t.id}: ${i.examples.length} examples`);
     assert.ok(i.lines.length >= 8, t.id);
   }
-  assert.ok(allExamples().length >= 168);
+  assert.ok(allExamples().length >= 504);
 });
 
 test('examples are complete, varied and written consistently', () => {
   const thoughts = new Set();
+  const situations = new Set();
   for (const e of allExamples()) {
     assert.ok(LIFE_IDS.has(e.life), `life ${e.life}`);
     assert.ok(!e.topic || AREA_IDS.has(e.topic), `topic ${e.topic}`);
     for (const k of ['situation', 'thought', 'balanced']) {
       assert.ok(typeof e[k] === 'string' && e[k].length > 8, `${e.key} ${k}`);
       assert.match(e[k], /[.?!]$/, `${e.key} ${k} ends with punctuation`);
-      assert.ok(!/'/.test(e[k]), `${e.key} ${k}: use typographic apostrophes`);
+      assert.ok(!/['"]/.test(e[k]), `${e.key} ${k}: use typographic apostrophes and quotes`);
     }
     assert.ok(!thoughts.has(e.thought), `duplicate thought: ${e.thought}`);
     thoughts.add(e.thought);
+    const s = e.situation.toLowerCase();
+    assert.ok(!situations.has(s), `duplicate situation: ${e.situation}`);
+    situations.add(s);
   }
-  // Each trap's examples cover at least 7 parts of life.
-  for (const id of TRAP_IDS) assert.ok(new Set(examplesFor({ trap: id }).map((e) => e.life)).size >= 7, id);
-  // Every topic on the site has trap examples to show on its page.
-  for (const a of AREAS) assert.ok(examplesFor({ topic: a.id }).length >= 3, a.id);
+  // Each trap has at least 3 examples from every part of life, so the life filter is never thin.
+  for (const id of TRAP_IDS) {
+    for (const life of LIFE_IDS) {
+      const n = examplesFor({ trap: id }).filter((e) => e.life === life).length;
+      assert.ok(n >= 3, `${id} has ${n} ${life} examples`);
+    }
+  }
+  // Every topic on the site has a good spread of trap examples to show on its page.
+  for (const a of AREAS) assert.ok(examplesFor({ topic: a.id }).length >= 15, a.id);
 });
 
 test('trap lines follow the self-talk rules and can be saved', () => {
@@ -83,7 +92,20 @@ test('the thought checker spots common traps and stays quiet on neutral sentence
   }
   // Every example’s trapped thought is about meaning; most also contain a tell-tale phrase.
   const hits = allExamples().filter((e) => detectTraps(e.thought, 14).some((t) => t.id === e.trap)).length;
-  assert.ok(hits / allExamples().length >= 0.5, `cues match ${hits} of ${allExamples().length} examples`);
+  assert.ok(hits / allExamples().length >= 0.8, `cues match ${hits} of ${allExamples().length} examples`);
+});
+
+test('Spot the trap is fair: no thought also reads as a trap the quiz could offer as a wrong answer', () => {
+  // The quiz never offers a near-twin as a wrong answer, so only traps that are
+  // neither the answer nor its near-twin count against an example.
+  const unfair = [];
+  for (const e of allExamples()) {
+    const near = NEAR[e.trap] || new Set();
+    for (const t of detectTraps(e.thought, 14)) {
+      if (t.id !== e.trap && !near.has(t.id)) unfair.push(`${e.key} also reads as ${t.id}: ${e.thought}`);
+    }
+  }
+  assert.deepEqual(unfair, []);
 });
 
 test('practice questions have four distinct options, the right answer, and no near-twins', () => {

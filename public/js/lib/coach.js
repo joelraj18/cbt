@@ -8,7 +8,7 @@ import { PROGRAM_BY_ID } from '../data/programs.js';
 import { dayKey, startOfDay, addDays, startOfWeek, daysBetween } from '../core/format.js';
 import { courseProgress, courseAlerts } from './therapy.js';
 
-export const PRACTICE_KINDS = new Set(['exercise', 'session', 'daily', 'assessment', 'course']);
+export const PRACTICE_KINDS = new Set(['exercise', 'session', 'daily', 'assessment', 'course', 'quick']);
 export const MILESTONES = [3, 7, 14, 21, 30, 50, 66, 100, 150, 200, 365];
 export const DEFAULT_SETTINGS = { morning: '08:00', evening: '21:00', weeklyGoal: 5 };
 

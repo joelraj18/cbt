@@ -39,6 +39,8 @@ import { exploreView } from './views/explore.js';
 import { linesView } from './views/lines.js';
 import { trapsView } from './views/traps.js';
 import { chatView } from './views/chat.js';
+import { readsView, readView } from './views/reads.js';
+import { quickListView, quickView } from './views/quick.js';
 import { initSelfTalk } from './ui/selftalk.js';
 import { initTrapCards } from './ui/traps.js';
 import { initChatFab } from './ui/chatfab.js';
@@ -49,7 +51,7 @@ import { initInstall } from './lib/install.js';
 const NAV_ICON = { today: 'sun', path: 'flag', explore: 'map', learn: 'book', reports: 'chart' };
 /** Which main menu item a page belongs to (so the menu always shows where you are). */
 const NAV_FOR = { today: 'today', path: 'path', start: 'path', explore: 'explore', areas: 'explore', area: 'explore', exercise: 'explore', toolbox: 'explore',
-  programs: 'explore', course: 'explore', 'check-in': 'explore', lines: 'explore', traps: 'learn', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
+  programs: 'explore', course: 'explore', 'check-in': 'explore', lines: 'explore', '2min': 'explore', traps: 'learn', reads: 'learn', learn: 'learn', research: 'learn', standards: 'learn', about: 'learn',
   reports: 'reports', journal: 'reports', mood: 'reports', plan: 'reports' };
 const NAV = [
   ['#/today', 'Today', 'today'], ['#/path', 'My path', 'path'], ['#/explore', 'Explore', 'explore'], ['#/learn', 'Learn', 'learn'], ['#/reports', 'Progress', 'reports'],
@@ -63,7 +65,7 @@ function renderHeader() {
     <div class="header-actions">
       <button class="search-trigger" type="button" data-open-search aria-label="Search (Ctrl+K)">${icon('search')}<span class="label">Search…</span><kbd>Ctrl K</kbd></button>
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Change theme">${icon(themeIcon())}</button>
-      <a class="help-btn" href="#/help">${icon('phone')}<span class="txt">Get help now</span></a>
+      <a class="help-btn" href="#/help" aria-label="Get help now">${icon('phone')}<span class="txt">Get help now</span></a>
       <button class="icon-btn menu-btn" type="button" data-open-menu aria-label="Open menu" aria-expanded="false">${icon('menu')}</button>
     </div></div>`);
 }
@@ -79,6 +81,7 @@ function renderDrawer() {
       <a href="#/start">${icon('sparkle')} Find my path</a>
       <a href="#/chat">${icon('chat')} CBT companion (chat)</a>
       <div class="group-label">More</div>
+      <a href="#/2min">${icon('timer')} 2-minute exercises</a><a href="#/reads">${icon('book')} 2-minute reads</a>
       <a href="#/course">${icon('target')} CBT courses</a><a href="#/programs">${icon('calendar')} Programmes</a><a href="#/toolbox">${icon('leaf')} Quick tools</a>
       <a href="#/check-in">${icon('clipboard')} Check-ins</a><a href="#/journal">${icon('notebook')} Journal</a><a href="#/mood">${icon('smile')} Mood log</a><a href="#/plan">${icon('list')} My plan</a>
       <a href="#/research">${icon('flask')} Research library</a><a href="#/standards">${icon('shield')} Clinical standards</a><a href="#/settings">${icon('gear')} Settings & backup</a>
@@ -101,8 +104,8 @@ function renderFooter() {
         <p style="margin-top:10px">Free, private CBT exercises explained in plain language and backed by ${research.length} verified research papers. Everything you enter stays in this browser.</p>
         <p class="small faint">An educational self-help resource, not a diagnosis or a substitute for professional care. In an emergency call your local emergency number.</p></div>
       <div><h2 class="foot-h">Areas</h2><ul>${AREAS.map((a) => html`<li><a href="#/area/${a.id}">${a.name}</a></li>`)}</ul></div>
-      <div><h2 class="foot-h">Your tools</h2><ul><li><a href="#/start">Find my path</a></li><li><a href="#/today">Today</a></li><li><a href="#/explore">Explore</a></li><li><a href="#/course">CBT courses</a></li><li><a href="#/programs">Programmes</a></li><li><a href="#/check-in">Check-ins</a></li><li><a href="#/reports">Your progress</a></li></ul></div>
-      <div><h2 class="foot-h">About</h2><ul><li><a href="#/learn">What is CBT?</a></li><li><a href="#/research">Research library</a></li><li><a href="#/standards">Clinical standards</a></li><li><a href="#/about">Methodology</a></li><li><a href="#/privacy">Privacy</a></li><li><a href="#/settings">Settings & backup</a></li><li><a href="#/help">Get help now</a></li></ul></div>
+      <div><h2 class="foot-h">Your tools</h2><ul><li><a href="#/start">Find my path</a></li><li><a href="#/today">Today</a></li><li><a href="#/explore">Explore</a></li><li><a href="#/2min">2-minute exercises</a></li><li><a href="#/course">CBT courses</a></li><li><a href="#/programs">Programmes</a></li><li><a href="#/check-in">Check-ins</a></li><li><a href="#/reports">Your progress</a></li></ul></div>
+      <div><h2 class="foot-h">About</h2><ul><li><a href="#/learn">What is CBT?</a></li><li><a href="#/reads">2-minute reads</a></li><li><a href="#/research">Research library</a></li><li><a href="#/standards">Clinical standards</a></li><li><a href="#/about">Methodology</a></li><li><a href="#/privacy">Privacy</a></li><li><a href="#/settings">Settings & backup</a></li><li><a href="#/help">Get help now</a></li></ul></div>
     </div>
     <div class="perf-line" aria-live="polite"><span data-perf="ready">Loading…</span><span data-perf="index"></span><span data-perf="local"></span><span>${icon('lock', 'icon')} 0 bytes of your data sent to any server</span><button type="button" data-open-live>What's happening? ${icon('pulse', 'icon')}</button></div>
   </div>`);
@@ -148,11 +151,11 @@ function renderPalette() {
   p.innerHTML = String(html`<div class="palette-backdrop" data-close-search></div><div class="palette-panel" role="dialog" aria-label="Search">
     <div class="search-box">${icon('search')}<input type="search" placeholder="Search exercises, research, topics… e.g. worry, habits, sleep" aria-label="Search" autocomplete="off" spellcheck="false" data-palette-input></div>
     <div class="palette-results" data-palette-results role="listbox"></div>
-    <div class="palette-foot"><span data-palette-stats>Type to search ${fmtNum(getEngine().stats.docs)} documents</span><span><kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</span></div></div>`);
+    <div class="palette-foot"><span data-palette-stats>Type to search</span><span><kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</span></div></div>`);
   document.body.append(p);
   const input = p.querySelector('[data-palette-input]');
   let active = 0, items = [];
-  const KIND = { exercise: 'Exercise', research: 'Research', area: 'Area', learn: 'Learn', page: 'Page', 'check-in': 'Check-in' };
+  const KIND = { exercise: 'Exercise', quick: '2-min exercise', read: '2-min read', research: 'Research', area: 'Area', learn: 'Learn', page: 'Page', 'check-in': 'Check-in' };
   const run = debounce(() => {
     const q = input.value.trim();
     const out = p.querySelector('[data-palette-results]');
@@ -185,7 +188,10 @@ function renderPalette() {
   on(p, 'click', '[data-close-search], a', () => closePalette());
   run();
 }
-function openPalette() { const p = $('#palette'); p.classList.add('open'); const i = p.querySelector('input'); i.focus(); i.select(); }
+function openPalette() {
+  const p = $('#palette'); p.classList.add('open'); const i = p.querySelector('input'); i.focus(); i.select();
+  if (!i.value.trim()) p.querySelector('[data-palette-stats]').textContent = `Type to search ${fmtNum(getEngine().stats.docs)} documents`;
+}
 function closePalette() { $('#palette')?.classList.remove('open'); }
 
 /* ---------------- theme ---------------- */
@@ -209,6 +215,10 @@ function registerRoutes() {
   route('/explore', exploreView, { section: 'explore' });
   route('/lines', linesView, { section: 'lines' });
   route('/traps', trapsView, { section: 'traps' });
+  route('/reads', readsView, { section: 'reads' });
+  route('/reads/:id', readView, { section: 'reads' });
+  route('/2min', quickListView, { section: '2min' });
+  route('/2min/:id', quickView, { section: '2min' });
   route('/chat', chatView, { section: 'chat' });
   route('/course', courseView, { section: 'course' });
   route('/course/session', courseSessionView, { section: 'course' });
@@ -255,14 +265,15 @@ async function boot() {
   const msg = $('#boot-msg');
   if (msg) msg.textContent = 'Opening your private local database…';
   await store.init();
-  if (msg) msg.textContent = 'Building the search index…';
-  buildIndex();
   renderPalette();
   registerRoutes();
   await startRouter();
   perf.setBoot(perf.now() - bootStart);
   perf.event('App ready', perf.bootMs, 'total time from first byte of script to interactive page');
   updatePerfLine();
+  // The search index is built once the first page is on screen (anything that searches sooner builds it on demand).
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
+  idle(() => { buildIndex(); updatePerfLine(); }, { timeout: 1500 });
 
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-open-search]')) { e.preventDefault(); openPalette(); }

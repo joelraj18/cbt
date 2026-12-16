@@ -7,6 +7,11 @@ import { sectionTalk } from '../ui/selftalk.js';
 import { cycleBlock, mountCycles } from '../ui/cycle.js';
 import { countLines } from '../lib/selftalk.js';
 import { allExamples } from '../lib/traps.js';
+import { READS, READ_BY_ID } from '../data/reads/index.js';
+import { getReadsDone, readCard } from '../ui/twomin.js';
+
+/** Three reads that make a good first round: the core idea, the action loop and the alarm. */
+const LEARN_READS = ['thoughts-are-guesses', 'motivation-follows-action', 'anxiety-is-an-alarm'];
 
 export async function learnView({ query }) {
   const cycles = [MISTAKE_CYCLE, ...AREAS.map((a) => ({ id: a.id, name: a.short, ...a.cycle }))];
@@ -14,12 +19,18 @@ export async function learnView({ query }) {
   const section = (g) => html`<section class="section" id="s-${g.id}"><h2>${g.title}</h2>${paras(g)}</section>`;
   const fold = (id, title, inner) => html`<details class="card flat fold" id="s-${id}"><summary><h3 class="h4">${title}</h3></summary>${inner}</details>`;
   const [what, idea, ...rest] = CBT_GUIDE;
+  const readsDone = await getReadsDone();
   const talk = await sectionTalk('learn');
   const body = html`<div class="container narrow">
     ${pageHead({ title: 'What is CBT? A plain-language guide', lede: 'A practical, down-to-earth explanation of Cognitive Behavioural Therapy — with everyday examples — so you can decide whether it is right for you.' })}
     ${section(what)}
     ${section(idea)}
     <div style="margin:8px 0 12px">${cycleBlock(cycles, { id: 'learn', intro: 'Choose an example. Click any box to highlight it, then switch to <strong>Breaking it with CBT</strong> to see how a different thought or action changes everything that follows.' })}</div>
+
+    <section class="section" aria-labelledby="h-reads"><div class="section-head"><h2 id="h-reads">Short on time? Two-minute reads</h2><a class="arrow-link" href="#/reads"><span>All ${READS.length} reads</span>${icon('arrow')}</a></div>
+      <p class="muted">Each one explains a single idea with an everyday example and one small thing to try.</p>
+      <ul class="tm-list">${LEARN_READS.map((id) => readCard(READ_BY_ID[id], { done: !!readsDone[id] }))}</ul>
+    </section>
 
     <section class="section" aria-labelledby="h-deeper"><h2 id="h-deeper">Go deeper, when you’re ready</h2>
       <p class="muted">Open whatever you’re curious about — there’s no need to read it all.</p>
