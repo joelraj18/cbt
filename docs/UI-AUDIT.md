@@ -229,7 +229,7 @@ The brief was 75 two-minute reads and 75 two-minute exercises, each with an exam
 
 Each trap went from 12 to 36 everyday examples, 504 in all, with at least 3 from every part of life. The design choices:
 
-- **12 at a time.** A trap shows its first 12 cards, then *Show 12 more* with a *Showing 24 of 36* count beside it, so the page does not become a wall of 36 cards. Focus moves to the first new card, and new cards follow *Show all balanced thoughts* if it is on. Choosing a part of life shows all of its cards (3 to 5), and choosing another trap starts again at 12.
+- **12 at a time.** A trap shows its first 12 cards, then *Show 12 more* with a *Showing 24 of 36* count beside it, so the page does not become a wall of 36 cards. Focus moves to the first new card, and new cards follow *Show all balanced thoughts* if it is on. Choosing a part of life shows all of its cards (3 or 4), and choosing another trap starts again at 12.
 - **A fair quiz.** *Spot the trap* never offers a near-twin as a wrong answer, but 23 older thoughts also contained the tell-tale words of an unrelated trap (for example “everyone” or “ruined”), so a “wrong” answer could also be right. Those 23 were reworded, and a unit test now checks all 504.
 - **Cost.** The trap data grows by 23 KB gzipped. Time to a ready page is unchanged (215 ms median); the search index, built after the page is ready, takes about 12 ms longer.
 
