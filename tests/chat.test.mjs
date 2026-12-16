@@ -190,21 +190,28 @@ test('chat data: workbooks link to their publishers, models and prompt are sensi
   assert.ok(STARTERS.length >= 4);
 });
 
-test('AI prompt helpers: notes, history budget, cleaning and model choice', async () => {
-  const { buildMessages, postProcess, citedNotes, pickModel, needsNoThinking, describeProgress } = await import('../public/js/lib/llm.js');
+test('AI prompt helpers: the same system prompt every time, notes with the new message', async () => {
+  const { buildMessages, composeUser, postProcess, citedNotes, pickModel, needsNoThinking, describeProgress, PROMPT } = await import('../public/js/lib/llm.js');
   const passages = [{ title: 'Worry time', source: 'Exercises', text: 'Set aside 15 minutes a day for worries.' }, { title: 'My workbook, page 3', source: 'My workbook, page 3', text: 'Postpone worry until later.' }];
   const history = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `message ${i} `.repeat(30) }));
   const msgs = buildMessages({ user: 'How do I stop worrying at night?', history, passages, budget: 6000 });
   assert.equal(msgs[0].role, 'system');
-  assert.match(msgs[0].content, /\[1\] Worry time \(Exercises\)/);
-  assert.match(msgs[0].content, /\[2\] My workbook, page 3/);
-  assert.equal(msgs.at(-1).content, 'How do I stop worrying at night?');
+  assert.equal(msgs[0].content, SYSTEM_PROMPT, 'the system prompt never changes, so the model can reuse its work');
+  const last = msgs.at(-1);
+  assert.equal(last.role, 'user');
+  assert.match(last.content, /\[1\] Worry time \(Exercises\): Set aside 15 minutes/);
+  assert.match(last.content, /\[2\] My workbook, page 3/);
+  assert.ok(last.content.endsWith('The person says:\nHow do I stop worrying at night?'), 'the person’s words come last');
   assert.equal(msgs[1].role, 'user', 'the kept conversation starts with the person');
-  assert.ok(JSON.stringify(msgs).length < 6000 + 1500, 'stays within the budget');
+  assert.ok(msgs.reduce((n, m) => n + m.content.length, 0) <= 6000, 'stays within the budget');
   assert.ok(msgs.length < history.length, 'older history is dropped first');
   assert.match(msgs.at(-2).content, /message 39/, 'the most recent history is kept');
-  assert.equal(buildMessages({ user: 'hi' }).length, 2);
+  assert.deepEqual(buildMessages({ user: 'hi' }), [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: 'hi' }], 'no notes, no extra words');
+  assert.equal(buildMessages({ user: 'x', passages: [...passages, ...passages], maxNotes: 2 }).at(-1).content.match(/^\[\d\]/gm).length, 2, 'a model gets at most its number of notes');
+  assert.equal(composeUser('  lots   of\n\n space  '), 'lots of space');
+  assert.ok(composeUser('word '.repeat(2000)).length <= PROMPT.user + 1, 'a very long message is clipped');
   assert.equal(postProcess('<think>hmm, let me see</think>\n\nAssistant: Hello there.\n\n\n\nBye'), 'Hello there.\n\nBye');
+  assert.equal(postProcess('<think>\n\n</think>\n\nHello.'), 'Hello.', 'the empty think block Qwen3 starts with is hidden');
   assert.equal(postProcess('<think>still thinking'), '');
   assert.deepEqual(citedNotes('See [2] and [1], and [2] again, not [7].', 3), [2, 1]);
   assert.equal(pickModel('small', { f16: true }).modelId, 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC');
@@ -213,6 +220,153 @@ test('AI prompt helpers: notes, history budget, cleaning and model choice', asyn
   assert.ok(needsNoThinking('Qwen3-1.7B-q4f16_1-MLC') && !needsNoThinking('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
   assert.match(describeProgress({ text: 'Fetching param cache[3/40]: 312MB fetched. 30% completed', progress: 0.3 }).text, /312 MB/);
   assert.equal(describeProgress({ progress: 1, text: 'Finish loading' }).text, 'Ready');
+  for (const m of MODELS) {
+    assert.ok(m.notes >= 1 && m.notes <= PROMPT.notes, `${m.id}: notes`);
+    assert.ok(m.maxTokens >= 200 && m.maxTokens <= 600, `${m.id}: reply length`);
+    assert.ok(m.gen.temperature > 0 && m.gen.temperature <= 1 && m.gen.top_p > 0 && m.gen.top_p <= 1, `${m.id}: sampling`);
+    assert.equal(pickModel(m.id).gen, m.gen, 'the chosen model carries its settings');
+  }
+});
+
+test('AI history: earlier messages come back word for word, so the model can carry on from its memory', async () => {
+  const { buildMessages, keepHistory } = await import('../public/js/lib/llm.js');
+  // A long made-up chat with mixed message sizes (a fixed seed, so the test is the same every run).
+  let seed = 42;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const said = (n) => 'I keep thinking about it. '.repeat(n);
+  const chat = [];
+  let prev = null, reused = 0, turns = 0, biggest = 0;
+  for (let k = 0; k < 60; k++) {
+    const msgs = buildMessages({ user: said(1 + Math.floor(rand() * 20)), history: chat });
+    const size = msgs.reduce((n, m) => n + m.content.length, 0);
+    biggest = Math.max(biggest, size);
+    const earlier = msgs.slice(0, -1);
+    assert.equal(earlier[1]?.role ?? 'user', 'user', 'the kept part starts with the person');
+    if (prev) {
+      turns++;
+      if (earlier.length === prev.length && earlier.every((m, i) => m.role === prev[i].role && m.content === prev[i].content)) reused++;
+    }
+    const answer = '<think>\n\n</think>\n\n' + 'That makes sense. '.repeat(5 + Math.floor(rand() * 30));
+    chat.push({ role: 'user', content: msgs.at(-1).content }, { role: 'assistant', content: answer });
+    prev = [...msgs, { role: 'assistant', content: answer }];
+  }
+  assert.ok(biggest <= 11000, `every prompt fits the budget (largest ${biggest})`);
+  assert.ok(reused / turns >= 0.6, `most replies only need to read the new message (${reused} of ${turns})`);
+  assert.deepEqual(keepHistory([{ role: 'assistant', content: 'Hello' }, { role: 'user', content: 'hi' }]), [{ role: 'user', content: 'hi' }], 'never starts with the assistant');
+  assert.deepEqual(keepHistory([{ role: 'user', content: 'x'.repeat(50) }], 10), [], 'a message too long for the room is left out');
+  assert.deepEqual(keepHistory([], 100), []);
+});
+
+test('AI notes: given only when they help', async () => {
+  const { notesFor } = await import('../public/js/lib/llm.js');
+  const p = (score, title = `n${score}`) => ({ title, source: 'site', text: 'x', score });
+  assert.deepEqual(notesFor('hi', [p(9)]), [], 'small talk gets none');
+  assert.deepEqual(notesFor('thanks so much', [p(9)]), []);
+  assert.deepEqual(notesFor('ok', [p(9)]), []);
+  assert.equal(notesFor('What is catastrophising?', [p(7.5), p(5), p(2)]).length, 2, 'a question gets the notes that clearly match');
+  assert.deepEqual(notesFor('What is the weather like?', [p(2.4)]), [], 'a weak match is no help');
+  assert.deepEqual(notesFor('My boss shouted at me today', [p(3.1)]), [], 'a statement needs a strong match');
+  assert.equal(notesFor('I keep putting off my essay', [p(5.9), p(5.5)]).length, 2);
+  assert.equal(notesFor('How do I sleep better?', [p(13), p(5), p(4)], { max: 2 }).length, 1, 'notes far weaker than the best are dropped');
+  assert.equal(notesFor('How do I sleep better?', [p(13), p(9), p(8)], { max: 2 }).length, 2, 'never more than the model’s number');
+  assert.equal(notesFor('How do I sleep better?', [{ title: 'From my library', text: 'x' }]).length, 1, 'library pages without a score count as a match');
+  assert.deepEqual(notesFor('How do I sleep better?', []), []);
+});
+
+test('AI replies: cut-off replies end cleanly, and speed is reported in plain words', async () => {
+  const { endAtSentence, speedStats, describeSpeed, isSlow } = await import('../public/js/lib/llm.js');
+  const { tooLong } = await import('../public/js/lib/llm.js');
+  assert.ok(tooLong(new Error('ContextWindowSizeExceededError: Prompt tokens exceed context window size: number of prompt tokens: 5012; context window size: 4096')), 'WebLLM’s error, as it arrives from the worker');
+  assert.ok(!tooLong(new Error('Device was lost. This can happen due to insufficient memory or other GPU constraints.')));
+  assert.ok(!tooLong(undefined));
+  assert.equal(endAtSentence('That sounds hard. It makes sense to feel tired after a week like that. Try one small step and see how it go'), 'That sounds hard. It makes sense to feel tired after a week like that.');
+  assert.equal(endAtSentence('Here are two ideas:\n\n- Take a short walk\n- Write the worry do'), 'Here are two ideas:\n\n- Take a short walk', 'a finished list item is kept');
+  assert.equal(endAtSentence('It worked.'), 'It worked.');
+  assert.equal(endAtSentence('She said “stop.”'), 'She said “stop.”');
+  assert.equal(endAtSentence('A. Then a much longer sentence that never manages to reach its'), 'A. Then a much longer sentence that never manages to reach its…', 'too little left: keep it and show it was cut');
+  assert.equal(endAtSentence(''), '');
+  const s = speedStats({ prompt_tokens: 60, completion_tokens: 120, extra: { time_to_first_token_s: 0.84, decode_tokens_per_s: 24 } });
+  assert.deepEqual(s, { firstWord: 0.84, tokensPerSec: 24, read: 60, wrote: 120 });
+  assert.equal(describeSpeed(s), 'The last reply started after 0.8 s and came at about 18 words a second.');
+  assert.equal(speedStats({ prompt_tokens: 5 }), null);
+  assert.equal(describeSpeed(null), '');
+  assert.equal(isSlow(s), false);
+  assert.equal(isSlow({ firstWord: 2, tokensPerSec: 3.1 }), true, 'slow words');
+  assert.equal(isSlow({ firstWord: 14.2, tokensPerSec: 20 }), true, 'a long wait for the first word');
+  assert.equal(isSlow(null), false);
+});
+
+test('AI space report: real sizes from the manifest, unfinished downloads and the shared program files', async () => {
+  const { storageReport, removeAllModels } = await import('../public/js/lib/llm.js');
+  const { fmtBytes } = await import('../public/js/core/format.js');
+  assert.equal(fmtBytes(1.07e9), '1.0 GB');
+  assert.equal(fmtBytes(450 * 1048576), '450.0 MB');
+  assert.equal(fmtBytes(2.3e9), '2.1 GB');
+  const saved = globalThis.caches;
+  const fake = fakeCaches();
+  globalThis.caches = fake;
+  try {
+    assert.deepEqual(await storageReport(), { models: [], programBytes: 0, total: 0, any: false });
+    assert.equal(fake.stores.size, 0, 'measuring never creates a cache');
+    const base = (m) => `https://huggingface.co/mlc-ai/${m}/resolve/main/`;
+    const put = async (name, u, body = 'x', size) => (await caches.open(name)).put(u, new Response(body, size ? { headers: { 'content-length': String(size) } } : {}));
+    const big = 'Qwen3-1.7B-q4f16_1-MLC', small = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+    await put('webllm/model', base(big) + 'tensor-cache.json', JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin', nbytes: 600e6 }, { dataPath: 'params_shard_1.bin', nbytes: 470e6 }] }), 2000);
+    await put('webllm/model', base(big) + 'params_shard_0.bin');
+    await put('webllm/model', base(big) + 'params_shard_1.bin');
+    await put('webllm/model', base(big) + 'tokenizer.json', '{}', 7e6);
+    await put('webllm/config', base(big) + 'mlc-chat-config.json', '{}', 3000);
+    await put('webllm/model', base(small) + 'tensor-cache.json', JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin', nbytes: 250e6 }, { dataPath: 'params_shard_1.bin', nbytes: 30e6 }] }), 1000);
+    await put('webllm/model', base(small) + 'params_shard_0.bin');
+    await put('webllm/wasm', 'https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_80/Qwen3-1.7B-q4f16_1-ctx4k_cs1k-webgpu.wasm', 'w', 4e6);
+    const r = await storageReport();
+    assert.equal(r.any, true);
+    assert.deepEqual(r.models.map((m) => [m.modelId, m.state]), [[big, 'complete'], [small, 'partial']], 'biggest first; a stopped download says so');
+    assert.equal(r.models[0].bytes, 600e6 + 470e6 + 7e6 + 2000 + 3000);
+    assert.equal(r.models[1].bytes, 250e6 + 1000, 'only the pieces actually saved count');
+    assert.equal(r.programBytes, 4e6);
+    assert.equal(r.total, r.models[0].bytes + r.models[1].bytes + 4e6);
+    await removeAllModels();
+    assert.deepEqual(await storageReport(), { models: [], programBytes: 0, total: 0, any: false }, 'delete all leaves nothing behind');
+  } finally {
+    if (saved === undefined) delete globalThis.caches; else globalThis.caches = saved;
+  }
+});
+
+test('the companion’s face: healthy expressions for what is happening', async () => {
+  const { moodFor, MOODS } = await import('../public/js/lib/face.js');
+  assert.deepEqual(MOODS, ['idle', 'listen', 'think', 'talk', 'cheer', 'care', 'calm', 'steady']);
+  assert.equal(moodFor({ parts: [{ type: 'crisis' }], said: 'I feel better' }), 'steady', 'crisis help is always met calmly');
+  assert.equal(moodFor({ parts: [{ type: 'breathe' }] }), 'calm');
+  assert.equal(moodFor({ parts: [{ type: 'summary' }] }), 'cheer', 'a finished thought record is worth a cheer');
+  const cases = {
+    idle: ['What helps when my mind races at night?', 'How can I feel better?', 'I don’t feel better', 'I’m not feeling good', 'Nothing has helped', 'I’ve been working late every night', 'Is this working?', 'ok', 'thanks'],
+    cheer: ['I feel a bit better now', 'That really helped, thanks', 'It worked!', 'I managed to go for a walk', 'I feel calmer', 'I am proud of myself'],
+    care: ['I feel so anxious', 'I had a rough day', 'I feel better but still anxious', 'I’m so lonely'],
+  };
+  for (const [want, list] of Object.entries(cases)) for (const said of list) assert.equal(moodFor({ said }), want, said);
+});
+
+test('the companion’s face: drawn and driven without any images', async () => {
+  const { faceSVG, faceControl } = await import('../public/js/ui/face.js');
+  const svg = String(faceSVG({ mood: 'cheer' }));
+  assert.match(svg, /^<svg class="face" viewBox="0 0 80 80" data-mood="cheer" aria-hidden="true" focusable="false"/, 'decorative: hidden from screen readers');
+  assert.ok(!/<image|href=|url\(/.test(svg), 'nothing to download');
+  assert.match(String(faceSVG({ mood: 'nonsense', still: true })), /class="face still"[^>]*data-mood="idle"/);
+  const el = { isConnected: true, dataset: { mood: 'idle' } };
+  const f = faceControl(el);
+  f.set('think');
+  assert.equal(el.dataset.mood, 'think');
+  f.token();
+  assert.equal(el.dataset.mood, 'talk', 'the mouth moves while words arrive');
+  f.done('care');
+  assert.equal(el.dataset.mood, 'care');
+  assert.equal(f.resting, 'care');
+  f.set('cheer', 20);
+  assert.equal(el.dataset.mood, 'cheer');
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(el.dataset.mood, 'care', 'a cheer is brief, then back to rest');
+  f.destroy();
 });
 
 // A small in-memory Cache API (the real one returns a fresh Response on every match).
@@ -221,8 +375,8 @@ function fakeCaches() {
   const url = (u) => (typeof u === 'string' ? u : u.url);
   const store = () => {
     const m = new Map();
-    return { m, keys: async () => [...m.keys()].map((u) => new Request(u)), match: async (u) => (m.has(url(u)) ? new Response(m.get(url(u))) : undefined),
-      put: async (u, r) => { m.set(url(u), await r.text()); }, delete: async (u) => m.delete(url(u)) };
+    return { m, keys: async () => [...m.keys()].map((u) => new Request(u)), match: async (u) => (m.has(url(u)) ? new Response(m.get(url(u)).body, { headers: m.get(url(u)).headers }) : undefined),
+      put: async (u, r) => { m.set(url(u), { body: await r.text(), headers: [...r.headers] }); }, delete: async (u) => m.delete(url(u)) };
   };
   return { stores, has: async (n) => stores.has(n), open: async (n) => { if (!stores.has(n)) stores.set(n, store()); return stores.get(n); },
     keys: async () => [...stores.keys()], delete: async (n) => stores.delete(n) };

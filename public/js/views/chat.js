@@ -10,6 +10,9 @@ import { lineCard, getSelfTalk } from '../ui/selftalk.js';
 import { exampleCard, trapStyle } from '../ui/traps.js';
 import { saveExercise } from '../ui/save.js';
 import { isReduced, celebrateFrom } from '../ui/motion.js';
+import { faceSVG, faceControl } from '../ui/face.js';
+import { moodFor } from '../lib/face.js';
+import { fmtBytes } from '../core/format.js';
 import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { RESOURCES, MODELS, STARTERS } from '../data/chat.js';
 import { newChat, reply, intentOf, suggestionsFor } from '../lib/chat.js';
@@ -66,7 +69,7 @@ function partHTML(p, { i, k, active, st }) {
 
 function msgHTML(m, i, last, st) {
   if (m.who === 'me') return html`<div class="msg me" data-i="${i}"><span class="sr-only">You said: </span><div class="bubble">${m.text}</div></div>`;
-  return html`<div class="msg bot${m.ai ? ' ai' : ''}" data-i="${i}"><span class="bot-face" aria-hidden="true">${icon(m.ai ? 'sparkle' : 'chat')}</span>
+  return html`<div class="msg bot${m.ai ? ' ai' : ''}" data-i="${i}"><span class="bot-face" aria-hidden="true">${faceSVG({ mood: m.pending ? 'think' : m.mood || 'idle', still: true })}${m.ai ? html`<span class="bot-ai">${icon('sparkle')}</span>` : ''}</span>
     <div class="bot-parts"><span class="sr-only">${m.ai ? 'Companion (AI) said:' : 'Companion said:'} </span>${(m.parts || []).map((p, k) => partHTML(p, { i, k, active: last, st }))}</div></div>`;
 }
 
@@ -95,7 +98,7 @@ export async function chatView({ query = {} } = {}) {
     <div class="chat-layout">
       <section class="card chat-card" aria-labelledby="h-chat">
         <div class="chat-top">
-          <h2 class="h4" id="h-chat"><span class="chat-dot" data-mode-dot></span> <span data-mode-label>Guide mode</span></h2>
+          <h2 class="h4" id="h-chat"><span class="chat-face" data-face>${faceSVG({ mood: 'idle' })}<span class="chat-dot" data-mode-dot></span></span> <span data-mode-label>Guide mode</span></h2>
           <div class="cluster"><button type="button" class="btn ghost small" data-new-chat>${icon('refresh')} New chat</button></div>
         </div>
         <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0" data-log></div>
@@ -146,8 +149,22 @@ export async function chatView({ query = {} } = {}) {
     const startersEl = root.querySelector('[data-starters]');
     const aiPanel = root.querySelector('[data-ai-panel]');
     const timers = new Set();
-    let alive = true, generating = false, engine = null, support = null, dl = 'none';
-    const ai = { phase: 'off', progress: null, text: '', error: '' }; // off | loading | ready | error
+    let alive = true, generating = false, support = null, dl = 'none', space = null;
+    // How much of the chat the AI is sent (see llm.PROMPT). It only shrinks if the model says a prompt was too
+    // long for it, and stays that size for the rest of this chat, so earlier messages keep coming back the same.
+    let promptBudget = llm.PROMPT.budget;
+    const ai = { phase: 'off', progress: null, text: '', error: '', stats: null }; // off | loading | ready | error
+    // The face in the header shows how the companion is: listening while you type, thinking, talking as a
+    // reply arrives, then a face that fits it (caring, calm, steady with crisis help, or a cheer for progress).
+    const face = faceControl(root.querySelector('[data-face] .face'));
+    const lastMood = [...chat.messages].reverse().find((m) => m.who === 'bot')?.mood;
+    face.rest(lastMood && lastMood !== 'cheer' ? lastMood : 'idle');
+    // After a reply: a moment of talking, then its face. A cheer is a moment too, then back to a smile.
+    const settle = (mood, talked = false) => {
+      if (mood === 'cheer') { face.done('idle'); face.set('cheer', 2800); return; }
+      face.done(mood);
+      if (!talked && (mood === 'idle' || mood === 'care')) face.set('talk', 1000);
+    };
 
     /* ---------- persistence ---------- */
     let saveT = null;
@@ -205,6 +222,7 @@ export async function chatView({ query = {} } = {}) {
       const kind = intentOf(chat.state, t);
       if (kind === 'open' && aiReady()) { await aiReply(t); persist(); return; }
       generating = true;
+      face.set('think');
       try {
         const typing = append({ who: 'bot', pending: true, parts: [{ type: 'ai', text: '' }] });
         await wait(isReduced() ? 120 : 420 + Math.min(500, t.length * 4));
@@ -212,42 +230,68 @@ export async function chatView({ query = {} } = {}) {
         if (!alive) return;
         const r = reply(chat.state, t, ctx);
         chat.state = r.state;
-        append({ who: 'bot', parts: r.parts });
+        const mood = moodFor({ parts: r.parts, said: t });
+        append({ who: 'bot', mood, parts: r.parts });
+        settle(mood);
       } catch (e) {
         console.warn('Guide reply failed', e);
         chat.state = newChat();
-        append({ who: 'bot', parts: [{ type: 'text', text: 'Sorry, something went wrong on my side. Let’s start that again.' }, { type: 'chips', items: STARTERS.slice(0, 4) }] });
+        append({ who: 'bot', mood: 'care', parts: [{ type: 'text', text: 'Sorry, something went wrong on my side. Let’s start that again.' }, { type: 'chips', items: STARTERS.slice(0, 4) }] });
+        settle('care', true);
       } finally { generating = false; }
       persist();
     }
 
+    // The conversation as the model saw it. Your messages go back exactly as they were sent (with any notes)
+    // and the AI's replies exactly as the model wrote them (raw), so WebLLM can tell it is the same
+    // conversation and only has to read the new message (see keepHistory in lib/llm.js).
     const toHistory = (msgs) => msgs.filter((m) => !m.pending).map((m) => (m.who === 'me'
-      ? { role: 'user', content: m.text }
-      : { role: 'assistant', content: (m.parts || []).filter((p) => p.type === 'text' || p.type === 'ai').map((p) => p.text).join(' ') }))
+      ? { role: 'user', content: m.sent || m.text }
+      : { role: 'assistant', content: m.raw || (m.parts || []).filter((p) => p.type === 'text' || p.type === 'ai').map((p) => p.text).join(' ') }))
       .filter((h) => h.content);
 
     async function aiReply(t) {
       generating = true; setBusy(true);
-      const passages = retrieve(t, { library: libEngine(), limit: 3 });
-      const messages = llm.buildMessages({ user: t, history: toHistory(chat.messages.slice(0, -1).slice(-12)), passages });
+      const model = chosen();
+      const passages = llm.notesFor(t, retrieve(t, { library: libEngine(), limit: 3 }), { max: model.notes });
+      const mine = chat.messages.at(-1);
+      const build = () => llm.buildMessages({ user: t, history: toHistory(chat.messages.slice(0, -1)), passages, maxNotes: model.notes, budget: promptBudget });
+      let messages = build();
+      if (mine?.who === 'me') mine.sent = messages.at(-1).content;
       const m = { who: 'bot', ai: true, pending: true, parts: [{ type: 'ai', text: '' }] };
       let el = append(m);
+      face.set('think');
       let frame = 0, latest = '';
       const paint = () => { frame = 0; const box = el.querySelector('[data-ai-text]'); if (box) { box.innerHTML = String(aiHTML(latest)); scrollDown(false); } };
       try {
-        const final = await llm.generate(messages, { onToken: (txt) => { latest = txt; if (!frame) frame = requestAnimationFrame(paint); } });
+        const onToken = (txt) => { latest = txt; face.token(); if (!frame) frame = requestAnimationFrame(paint); };
+        let res = null;
+        while (!res) {
+          try { res = await llm.generate(messages, { ...model.gen, maxTokens: model.maxTokens, onToken }); } catch (e) {
+            // Too long for the model (text in some languages takes more room): keep less of the chat and try again.
+            if (!llm.tooLong(e) || promptBudget <= 0) throw e;
+            promptBudget = promptBudget > 4000 ? Math.floor(promptBudget / 2) : 0;
+            messages = build();
+          }
+        }
         cancelAnimationFrame(frame);
-        m.parts[0].text = final || 'Sorry — I lost my train of thought. Could you say that again?';
-        const used = llm.citedNotes(final, passages.length).map((n) => ({ n, ...passages[n - 1] }));
+        m.parts[0].text = res.text || 'Sorry — I lost my train of thought. Could you say that again?';
+        if (res.raw && res.text) m.raw = res.raw;
+        const used = llm.citedNotes(res.text, passages.length).map((n) => ({ n, ...passages[n - 1] }));
         if (used.length) m.parts.push({ type: 'sources', items: used.map((p) => ({ n: p.n, title: p.title, source: p.source, url: p.url })) });
         const sug = suggestionsFor(t);
         if (sug.length) m.parts.push({ type: 'chips', items: sug });
+        m.mood = moodFor({ parts: m.parts, said: t });
+        settle(m.mood, true);
+        if (res.stats) { ai.stats = res.stats; drawSpeed(); }
       } catch (e) {
         cancelAnimationFrame(frame);
         console.warn('AI reply failed', e);
         const r = reply(chat.state, t, ctx);
         chat.state = r.state;
         m.ai = false;
+        m.mood = moodFor({ parts: r.parts, said: t }) === 'steady' ? 'steady' : 'care';
+        settle(m.mood, true);
         m.parts = [{ type: 'text', text: 'The AI ran into a problem, so I’ve answered in guide mode.' }, ...r.parts];
         // Switched off for real, so a device that keeps failing doesn't restart it on every visit.
         settings.ai = false; saveSettings();
@@ -272,6 +316,8 @@ export async function chatView({ query = {} } = {}) {
       if (!pacer) return;
       clearInterval(pacer.t); timers.delete(pacer.t);
       const { el } = pacer; pacer = null;
+      face.done('idle');
+      if (done) face.set('cheer', 2800);
       if (!el.isConnected) return;
       el.querySelector('[data-cue]').textContent = done ? 'Well done' : 'Stopped';
       el.querySelector('[data-count]').textContent = '';
@@ -299,11 +345,34 @@ export async function chatView({ query = {} } = {}) {
       }, 250);
       timers.add(t);
       pacer = { el, t };
+      face.set('calm');
       const b = el.querySelector('[data-breathe]'); b.innerHTML = String(html`${icon('stop')} Stop`); b.setAttribute('aria-pressed', 'true');
     }
 
     /* ---------- on-device AI panel ---------- */
     const chosen = () => llm.pickModel(settings.choice, { f16: support?.f16 !== false });
+    const modelName = (id) => MODELS.find((x) => x.model === id || x.fallback === id)?.name || id;
+    const speedText = () => {
+      const s = llm.describeSpeed(ai.stats);
+      return s && llm.isSlow(ai.stats) && chosen().id !== 'small' ? `${s} That’s slow: the Small and quick size usually answers much faster on this device.` : s;
+    };
+    const drawSpeed = () => { const el = aiPanel.querySelector('[data-ai-speed]'); if (el) el.textContent = speedText(); };
+
+    /** What the AI keeps on this device, each with a clear button to free the space. */
+    function spaceHTML() {
+      const head = html`<h3>${icon('download')} Space on this device</h3>`;
+      if (!space) return html`<div class="ai-space">${head}<p class="small muted" style="margin:0">Checking…</p></div>`;
+      if (!space.any) return html`<div class="ai-space" data-ai-space>${head}<p class="small muted" style="margin:0">No AI files are stored in this browser.</p></div>`;
+      const busy = ai.phase === 'loading';
+      const inUse = llm.isReady() ? llm.loadedModel() : '';
+      const off = busy ? raw('disabled') : '';
+      return html`<div class="ai-space" data-ai-space>${head}
+        <ul class="ai-space-list">${space.models.map((r) => html`<li><span class="ai-space-name"><strong>${modelName(r.modelId)} model</strong>
+          <span class="small muted"><span class="ai-space-size">${r.bytes ? fmtBytes(r.bytes) : 'Size unknown'}</span> · ${r.state === 'partial' ? 'unfinished download' : r.modelId === inUse ? 'in use now' : 'downloaded'}</span></span>
+          <button type="button" class="btn small danger" data-ai-free="${r.modelId}" ${off}>${icon('trash')} ${r.bytes ? `Free up ${fmtBytes(r.bytes)}` : 'Delete'}</button></li>`)}</ul>
+        ${space.models.length !== 1 ? html`<button type="button" class="btn small danger" data-ai-free-all ${off}>${icon('trash')} Delete all AI files${space.total ? ` (${fmtBytes(space.total)})` : ''}</button>` : ''}
+        <p class="small muted" style="margin:8px 0 0">${busy ? 'You can free this space once the AI has finished starting.' : 'Deleting switches the AI off if it’s using that model. Guide mode keeps working, and you can download it again any time.'}</p></div>`;
+    }
     const modeLabel = () => {
       const dot = root.querySelector('[data-mode-dot]'), label = root.querySelector('[data-mode-label]');
       const on = aiReady();
@@ -326,13 +395,15 @@ export async function chatView({ query = {} } = {}) {
     function drawAi() {
       if (!alive) return;
       if (!support) return;
+      const hadFocus = aiPanel.contains(document.activeElement);
       if (!support.webgpu) {
-        aiPanel.innerHTML = String(html`<p class="small">This browser can’t run the on-device AI here: it needs <strong>WebGPU</strong>, which recent Chrome and Edge on desktop, newer Android phones and the latest Safari support. Everything in guide mode still works.</p>`);
+        // Files downloaded earlier can still be deleted, even where the AI can't run.
+        aiPanel.innerHTML = String(html`<p class="small">This browser can’t run the on-device AI here: it needs <strong>WebGPU</strong>, which recent Chrome and Edge on desktop, newer Android phones and the latest Safari support. Everything in guide mode still works.</p>${spaceHTML()}`);
+        if (hadFocus) aiPanel.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
         return;
       }
       const busy = ai.phase === 'loading';
       const m = chosen();
-      const hadFocus = aiPanel.contains(document.activeElement);
       const pct = ai.progress == null ? null : Math.round(ai.progress * 100);
       aiPanel.innerHTML = String(html`
         <p class="small">Adds open conversation with a small open model (Qwen, by Alibaba Cloud) that runs inside your browser using your graphics chip. What you type never leaves this device.</p>
@@ -347,13 +418,40 @@ export async function chatView({ query = {} } = {}) {
           ${aiReady()
             ? html`<button type="button" class="btn small" data-ai-off>${icon('pause')} Switch off</button>`
             : html`<button type="button" class="btn primary small" data-ai-on ${busy ? raw('disabled') : ''}>${icon(dl === 'complete' ? 'play' : 'download')} ${busy ? 'Starting…' : dl === 'complete' ? 'Switch on' : dl === 'partial' ? 'Finish the download and switch on' : `Download (${m.download}) and switch on`}</button>`}
-          ${dl !== 'none' && !busy ? html`<button type="button" class="btn ghost small" data-ai-delete>${icon('trash')} Delete download</button>` : ''}
         </div>
+        <p class="small muted ai-speed" data-ai-speed aria-live="polite">${speedText()}</p>
+        ${spaceHTML()}
         <p class="small muted">Downloads come from Hugging Face and MLC’s model library on GitHub and are kept by your browser. On a phone, use Wi-Fi.${support.f16 ? '' : ' Your graphics chip uses the 32-bit version, which needs a little more memory.'}</p>`);
       if (hadFocus) aiPanel.querySelector('button:not([disabled]), input:not([disabled])')?.focus({ preventScroll: true });
     }
 
-    async function refreshDownloaded() { dl = await llm.downloadState(chosen().modelId); }
+    async function refreshDownloaded() {
+      [dl, space] = await Promise.all([support?.webgpu ? llm.downloadState(chosen().modelId) : 'none', llm.storageReport()]);
+    }
+
+    /** Delete downloaded AI files (ids, or everything) after a clear confirmation, and say how much was freed. */
+    async function freeSpace(ids) {
+      if (ai.phase === 'loading' || !space) return;
+      const all = !ids;
+      const rows = all ? space.models : space.models.filter((r) => ids.includes(r.modelId));
+      const bytes = all ? space.total : rows.reduce((a, r) => a + r.bytes, 0);
+      const name = all ? 'all the AI files' : `the ${modelName(ids[0])} model`;
+      const inUse = llm.isReady() ? llm.loadedModel() : '';
+      const stopsAi = Boolean(inUse) && (all || ids.includes(inUse));
+      const ok = await confirmDialog({ title: `Delete ${name}?`,
+        body: `This frees ${bytes ? `about ${fmtBytes(bytes)}` : 'the space it uses'} on this device.${stopsAi ? ' The AI will switch off.' : ''} Guide mode keeps working, and you can download it again any time.`,
+        confirm: bytes ? `Delete and free ${fmtBytes(bytes)}` : 'Delete', danger: true });
+      if (!ok || !alive) return;
+      const before = space.total;
+      if (stopsAi || all || ids.includes(chosen().modelId)) { settings.ai = false; saveSettings(); }
+      try { if (all) await llm.removeAllModels(); else for (const id of ids) await llm.removeModel(id); } catch (err) { console.warn('Could not delete the AI files', err); }
+      await refreshDownloaded();
+      if (!alive) return;
+      if (stopsAi || !llm.isReady()) setAi({ phase: 'off', progress: null, error: '' }); else { drawAi(); modeLabel(); }
+      const freed = Math.max(0, before - space.total);
+      toast(space.any && !all ? `Done: ${fmtBytes(freed)} freed on this device.` : freed ? `Done: ${fmtBytes(freed)} freed. No AI files are left in this browser.` : 'Deleted from this browser.');
+      (aiPanel.querySelector('[data-ai-on]') || aiPanel.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });
+    }
 
     async function startAi() {
       if (ai.phase === 'loading') return;
@@ -364,6 +462,9 @@ export async function chatView({ query = {} } = {}) {
         dl = 'complete';
         setAi({ phase: 'ready', progress: 1, text: 'Ready' });
         if (alive) toast('The on-device AI is ready.');
+        // The download now takes space on this device: list it, with its button to free the space.
+        space = await llm.storageReport();
+        if (alive && ai.phase === 'ready') drawAi();
       } catch (e) {
         console.warn('AI failed to start', e);
         const msg = String(e?.message || e);
@@ -380,7 +481,7 @@ export async function chatView({ query = {} } = {}) {
     async function initAi() {
       support = await llm.checkSupport();
       if (!alive) return;
-      if (support.webgpu) await refreshDownloaded();
+      await refreshDownloaded();
       if (llm.isReady() && llm.loadedModel() === chosen().modelId) { ai.phase = 'ready'; }
       drawAi(); modeLabel();
       // Still starting from an earlier visit, or switched on last time and fully downloaded: carry on. A download
@@ -416,13 +517,22 @@ export async function chatView({ query = {} } = {}) {
       }
     }
 
+    /* ---------- the face listens while you type ---------- */
+    function listening() {
+      if (generating || pacer || face.resting === 'steady') return;
+      const typing = input.value.trim().length > 0;
+      if (typing && face.mood === face.resting) face.set('listen');
+      else if (!typing && face.mood === 'listen') face.set(face.resting);
+    }
+
     /* ---------- events ---------- */
     // Grow with the text (an empty box goes back to one line: Chrome counts the placeholder in scrollHeight).
     const autosize = () => { input.style.height = ''; if (input.value) input.style.height = `${Math.min(input.scrollHeight + 2, 160)}px`; };
     const offs = [
       on(root, 'submit', '[data-form]', (e) => { e.preventDefault(); const v = input.value; input.value = ''; autosize(); send(v); input.focus(); }),
       on(root, 'keydown', '#chat-input', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } }),
-      on(root, 'input', '#chat-input', autosize),
+      on(root, 'input', '#chat-input', () => { autosize(); listening(); }),
+      on(root, 'focusout', '#chat-input', () => { if (face.mood === 'listen') face.set(face.resting); }),
       on(root, 'click', '[data-send]', (e, b) => { send(b.dataset.send); input.focus({ preventScroll: true }); }),
       on(root, 'click', '[data-stop]', () => llm.stop()),
       on(root, 'click', '[data-breathe]', (e, b) => { const el = b.closest('[data-pacer]'); if (pacer?.el === el) stopPacer(false); else startPacer(el); }),
@@ -436,6 +546,7 @@ export async function chatView({ query = {} } = {}) {
           p.saved = true; persist();
           b.innerHTML = String(html`${icon('check')} Saved to your thought records`);
           celebrateFrom(b, { count: 70 });
+          face.set('cheer', 2800);
           toast('Saved. You can see it with your progress.', { action: 'View', onAction: () => { location.hash = '#/exercise/thought-record?tab=history'; } });
         } catch { b.disabled = false; toast('Sorry, that could not be saved.'); }
       }),
@@ -443,21 +554,16 @@ export async function chatView({ query = {} } = {}) {
         if (generating) return;
         if (chat.messages.length > 1 && !(await confirmDialog({ title: 'Start a new chat?', body: 'This clears the conversation from this device. Anything you saved, like thought records, stays.', confirm: 'Clear and start again' }))) return;
         stopPacer(false);
-        chat.messages = [welcome()]; chat.state = newChat();
+        chat.messages = [welcome()]; chat.state = newChat(); promptBudget = llm.PROMPT.budget;
         store.kvSet(KEY, { messages: [], state: newChat() }).catch(() => {});
+        face.done('idle');
         renderLog(); input.focus();
       }),
       on(root, 'change', '[name="ai-model"]', async (e, r) => { settings.choice = r.value; saveSettings(); await refreshDownloaded(); drawAi(); modeLabel(); }),
       on(root, 'click', '[data-ai-on]', () => startAi()),
       on(root, 'click', '[data-ai-off]', async () => { settings.ai = false; saveSettings(); await llm.unload(); setAi({ phase: 'off', progress: null }); toast('The AI is off. Guide mode is still here.'); }),
-      on(root, 'click', '[data-ai-delete]', async () => {
-        if (!(await confirmDialog({ title: 'Delete the AI download?', body: `This removes ${chosen().name.toLowerCase()} model (${chosen().download}) from this browser. You can download it again later.`, confirm: 'Delete', danger: true }))) return;
-        settings.ai = false; saveSettings();
-        try { await llm.removeModel(chosen().modelId); } catch (err) { console.warn(err); }
-        await refreshDownloaded();
-        setAi({ phase: 'off', progress: null });
-        toast('Deleted from this browser.');
-      }),
+      on(root, 'click', '[data-ai-free]', (e, b) => freeSpace([b.dataset.aiFree])),
+      on(root, 'click', '[data-ai-free-all]', () => freeSpace(null)),
       on(root, 'change', '[data-lib-file]', async (e, inp) => { const files = [...(inp.files || [])]; inp.value = ''; await addFiles(files); }),
       on(root, 'click', '[data-lib-remove]', async (e, b) => {
         const d = library.docs.find((x) => x.id === b.dataset.libRemove);
@@ -471,7 +577,7 @@ export async function chatView({ query = {} } = {}) {
     renderLog(); drawLib(); initAi();
     // A thought passed from another page (#/chat?q=…) is put in the box, never sent without the person.
     if (typeof query.q === 'string' && query.q.trim()) { input.value = query.q.slice(0, 600); autosize(); input.focus({ preventScroll: true }); }
-    return () => { alive = false; generating = false; timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers.clear(); clearTimeout(saveT); if (pacer) stopPacer(false); llm.stop(); offs.forEach((f) => f()); };
+    return () => { alive = false; generating = false; timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers.clear(); clearTimeout(saveT); if (pacer) stopPacer(false); llm.stop(); face.destroy(); offs.forEach((f) => f()); };
   };
 
   return { title: 'CBT companion', body, mount };
