@@ -301,18 +301,23 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
     const rows = [];
     for (const [i, p] of list.entries()) {
       if (i) rows.push(spacer(p.kind === 'li' && list[i - 1].kind === 'li' ? 2 : 6));
-      rows.push(...await para(p.text, style, maxW, { ...opts, bullet: p.kind === 'li', num: p.num ?? null }));
+      const got = await para(p.text, style, maxW, { ...opts, bullet: p.kind === 'li', num: p.num ?? null });
+      // A lead-in ("Try this:") keeps its last line on the same page as the list it introduces.
+      if (got.length && leadIn(p.text) && list[i + 1]?.kind === 'li') got[got.length - 1].keep = true;
+      rows.push(...got);
     }
     return rows;
   };
+  const leadIn = (t) => /:\s*$/.test(String(t || ''));
   const textParas = (t) => String(t || '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => ({ kind: 'p', text: x }));
   const one = (text, style, extra = {}) => [{ ...style, text: plainText(text), ...extra }];
 
   /* boxes: a frame (or none) around rows; x, w are the outer box */
-  const box = (rows, { x, w, pad = [0, 0, 0, 0], frame = null, shrink = false, align = 'left' }) => {
+  // keepNext: a short lead-in ("…:") that starts on the same page as the box after it.
+  const box = (rows, { x, w, pad = [0, 0, 0, 0], frame = null, shrink = false, align = 'left', keepNext = false }) => {
     let width = w;
     if (shrink) width = Math.min(w, Math.max(...rows.map((r) => r.w), 24) + pad[1] + pad[3]);
-    return { rows, pad, frame, w: width, x: align === 'right' ? x + w - width : x };
+    return { rows, pad, frame, w: width, x: align === 'right' ? x + w - width : x, keepNext };
   };
   const card = (fill, { stroke = null, bar = null, radius = 10, barW = 3.5 } = {}) => (pg, x, y, w, h) => {
     pg.rect(x, y, w, h, { radius, fill, stroke, lineWidth: 0.75 });
@@ -332,7 +337,7 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
     const bubble = async (blocks, opts = {}) => {
       const pad = [8, 13, 9, 13];
       const rows = await paras(blocks, T.body, BOT_W - pad[1] - pad[3], opts);
-      if (rows.length) out.push(box(rows, { x: BOT_X, w: BOT_W, pad, shrink: true, frame: bubbleFrame }));
+      if (rows.length) out.push(box(rows, { x: BOT_X, w: BOT_W, pad, shrink: true, frame: bubbleFrame, keepNext: leadIn(blocks.at(-1)?.text) }));
     };
     for (const p of m.parts || []) {
       switch (p?.type) {
@@ -362,7 +367,7 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
         case 'example': {
           const e = p.example;
           if (!e) break;
-          out.push(box(await para('An everyday example of the same trap:', T.small, BOT_W), { x: BOT_X, w: BOT_W }));
+          out.push(box(await para('An everyday example of the same trap:', T.small, BOT_W), { x: BOT_X, w: BOT_W, keepNext: true }));
           const pad = [9, 13, 10, 16], w = inner(BOT_W, pad), [strong] = trapColors(e.trap);
           const head = [TRAP_BY_ID[e.trap]?.name, lifeName(e.life)].filter(Boolean).join(' · ').toUpperCase();
           const rows = [
@@ -478,13 +483,16 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
 
   // How much of a box must fit before it starts on a page: all of a small one (kept in one piece), or the
   // first two rows of content of a big one, with any headings and spacers before them.
+  const full = (b) => b.pad[0] + b.rows.reduce((a, r) => a + r.h, 0) + b.pad[2];
   const headRows = (b) => {
-    const all = b.pad[0] + b.rows.reduce((a, r) => a + r.h, 0) + b.pad[2];
+    const all = full(b);
     if (all <= 140) return all;
     let h = b.pad[0], n = 0, i = 0;
     while (i < b.rows.length && n < 2) { const r = b.rows[i++]; h += r.h; if (r.h >= 8 && !r.keep) n++; }
     return h + b.pad[2];
   };
+  // With a short lead-in, the start of the box after it must fit too.
+  const needAt = (boxes, k) => (boxes[k].keepNext && boxes[k + 1] && full(boxes[k]) <= 140 ? full(boxes[k]) + BOX_GAP + needAt(boxes, k + 1) : headRows(boxes[k]));
   // Place a box, splitting it between rows when the page fills. first(pg, top) runs at its first piece.
   const place = (b, first = null) => {
     let i = 0, start = true;
@@ -519,7 +527,7 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
     const day = when ? fmtDate(when) : '';
     const divider = day && day !== lastDay;
     if (day) lastDay = day;
-    const need = (divider ? 30 : 0) + LABEL_H + headRows(boxes[0]);
+    const need = (divider ? 30 : 0) + LABEL_H + needAt(boxes, 0);
     if (y > TOP && y + MSG_GAP + need > LIMIT) newPage(); else if (y > TOP) y += MSG_GAP;
     if (divider) {
       const label = fmtDay(when), lw = textWidth(label, FONTS.bold, 7.5, 0.4) + 22, top = y;
@@ -538,7 +546,7 @@ export async function chatPdf({ messages, title = DEFAULT_TITLE, date = new Date
     page.draws.push((pg) => pg.text(m.who === 'me' ? M + CW - lw : BOT_X, ly + 9, label, { font: T.kicker.font, size: T.kicker.size, color: C.text3, spacing: T.kicker.spacing }));
     y += LABEL_H;
     for (const [i, b] of boxes.entries()) {
-      if (i) { if (y + BOX_GAP + headRows(b) > LIMIT) newPage(); else y += BOX_GAP; }
+      if (i) { if (y + BOX_GAP + needAt(boxes, i) > LIMIT) newPage(); else y += BOX_GAP; }
       const face = i === 0 && m.who === 'bot' ? (pg, top) => {
         drawFace(pg, M - 1, top - 2, AV + 2, MOODS_OK.has(m.mood) ? m.mood : 'idle');
         if (m.ai) { pg.circle(M + AV - 1, top + AV - 3, 5.6, { fill: C.pink, stroke: C.white, lineWidth: 1.2 }); sparkle(pg, M + AV - 1, top + AV - 3, 3.3, C.white); }

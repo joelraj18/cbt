@@ -247,6 +247,35 @@ test('chat pdf: a long chat breaks into pages and every page is numbered', async
   }
 });
 
+test('chat pdf: a lead-in line (“…:”) always starts on the same page as what it introduces', async () => {
+  const trap = reply(newChat(), 'I always mess everything up', ctx).parts;
+  const ex = trap.find((p) => p.type === 'example').example;
+  const cbt = reply(newChat(), 'What is CBT?', ctx).parts;
+  const li = cbt.findIndex((p) => p.type === 'links');
+  assert.ok(li > 0 && /:$/.test(cbt[li - 1].text), 'the guide introduces its links with a line ending in a colon');
+  // A long AI reply (so it can split between pages) with a lead-in before its list.
+  const intro = Array.from({ length: 6 }, (_, i) => `Point ${i + 1}: noticing a worry is a skill, and each time you notice one you can choose what to do next, gently.`).join('\n\n');
+  const ai = { who: 'bot', ai: true, mood: 'idle', parts: [{ type: 'ai', text: `${intro}\n\nHere are a few ideas you could try today:\n- Take a short walk outside.\n- Call a friend you trust.\n- Write down one small win.` }] };
+  const cases = [
+    { msg: { who: 'bot', mood: 'care', parts: trap }, lead: 'An everyday example of the same trap:', next: ex.situation.split(' ').slice(0, 3).join(' ') }, // a line before a card
+    { msg: { who: 'bot', parts: cbt }, lead: cbt[li - 1].text, next: cbt[li].items[0].title }, // a bubble before cards
+    { msg: ai, lead: 'Here are a few ideas you could try today:', next: 'Take a short walk outside.' }, // inside a reply that splits
+  ];
+  // A message of n lines first pushes the case down one line at a time, so its lead-in meets the foot of a page.
+  for (const { msg, lead, next } of cases) {
+    const pages = new Set();
+    for (let n = 1; n <= 52; n++) {
+      const filler = { who: 'me', text: Array.from({ length: n }, (_, i) => `Line ${i + 1} of a message that fills one line.`).join('\n') };
+      const pdf = readPdf((await chatPdf({ messages: [filler, msg] })).bytes);
+      const pageOf = (s) => pdf.pages.findIndex((p) => p.text.includes(s));
+      assert.ok(pageOf(lead) >= 0 && pageOf(next) >= 0, `both are in (${n} lines): ${lead} / ${next}`);
+      assert.equal(pageOf(lead), pageOf(next), `with ${n} lines before it, “${lead}” and “${next}” are on the same page`);
+      pages.add(pageOf(lead));
+    }
+    assert.ok(pages.size >= 2, `“${lead}” crossed a page break during the test`);
+  }
+});
+
 test('chat pdf: what gets saved, and the file name', () => {
   const welcome = { who: 'bot', parts: [{ type: 'text', text: 'Hi' }] };
   assert.ok(!hasChat([welcome]), 'nothing of yours yet');

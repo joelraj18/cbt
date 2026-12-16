@@ -301,10 +301,10 @@ export class PdfDoc {
     for (const im of this.images) {
       let mask = '';
       if (im.alpha) {
-        const a = await pack(im.alpha.subarray(0, im.width * im.height), `/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceGray /BitsPerComponent 8`);
+        const a = await pack(im.alpha.subarray(0, im.width * im.height), `/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true`);
         mask = ` /SMask ${add(`<<${a.dict} >>`, a.data)} 0 R`;
       }
-      const c = await pack(im.rgb.subarray(0, im.width * im.height * 3), `/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8${mask}`);
+      const c = await pack(im.rgb.subarray(0, im.width * im.height * 3), `/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true${mask}`);
       imageRefs.push([im.name, add(`<<${c.dict} >>`, c.data)]);
     }
 
