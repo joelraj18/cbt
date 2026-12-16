@@ -35,7 +35,8 @@ export function fmtBytes(b) {
   if (b == null) return '–';
   if (b < 1024) return `${b} B`;
   if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / 1048576).toFixed(1)} MB`;
+  if (b < 1000 * 1048576) return `${(b / 1048576).toFixed(1)} MB`;
+  return `${(b / 1073741824).toFixed(1)} GB`;
 }
 export function fmtDuration(sec) {
   sec = Math.max(0, Math.round(sec));

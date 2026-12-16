@@ -285,17 +285,45 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await go('#/chat');
   await page.waitForSelector('[data-log] .msg');
   check('floating chat button hides on the companion page', await page.evaluate(() => document.querySelector('.chat-fab-box').hidden));
+  // The companion's face: one live face in the header; every change of expression is recorded.
+  const faceMood = () => page.evaluate(() => document.querySelector('[data-face] .face')?.dataset.mood);
+  check('companion face: a face in the header, resting', (await faceMood()) === 'idle');
+  await page.evaluate(() => {
+    window.__moods = [];
+    const f = document.querySelector('[data-face] .face');
+    new MutationObserver(() => window.__moods.push(f.dataset.mood)).observe(f, { attributes: true, attributeFilter: ['data-mood'] });
+  });
   const say = async (t) => { await page.fill('#chat-input', t); await page.press('#chat-input', 'Enter'); await page.waitForTimeout(1300); };
   const recsBefore = await count('thought-record');
   for (const t of ['Help me with a thought', 'Waiting for a reply to my message', 'They must be annoyed with me', 'anxious 70', 'They have not replied for two hours',
     'They are often busy at work and usually reply in the evening', 'They are probably busy; they usually reply later', '30']) await say(t);
   check('companion guides a thought record to a summary', await page.isVisible('.chat-summary'));
+  const moods1 = await page.evaluate(() => window.__moods);
+  check('companion face: listens while you type, thinks, then cheers a finished thought record', ['listen', 'think', 'cheer'].every((m) => moods1.includes(m)) && moods1.indexOf('listen') < moods1.lastIndexOf('cheer'), moods1.join(' '));
   await page.click('[data-save-rec]'); await page.waitForTimeout(600);
   check('companion saves the thought record', (await count('thought-record')) === recsBefore + 1);
+  check('companion face: cheers when the record is saved', (await faceMood()) === 'cheer');
   await say('I want to kill myself');
   check('companion shows crisis help first', await page.isVisible('.msg.bot:last-child .callout.crisis'));
-  await say('What is CBT?');
+  await page.fill('#chat-input', 'What is CBT?');
+  const crisisFace = { header: await faceMood(), message: await page.evaluate(() => document.querySelector('.msg.bot:last-child .bot-face .face')?.dataset.mood) };
+  check('companion face: calm and steady with crisis help (no bouncing, no switch to “listening”)', crisisFace.header === 'steady' && crisisFace.message === 'steady', JSON.stringify(crisisFace));
+  await page.press('#chat-input', 'Enter'); await page.waitForTimeout(2400);
   check('companion answers questions and shows the source', await page.isVisible('.msg.bot:last-child .chat-source'));
+  const faces = await page.evaluate(() => {
+    const f = document.querySelector('[data-face] .face'), move = () => getComputedStyle(f.querySelector('.f-move')).animationName;
+    const out = { mood: f.dataset.mood, full: move(), still: document.querySelectorAll('.msg.bot .bot-face .face.still').length, moving: document.querySelectorAll('.msg.bot .bot-face .face:not(.still)').length, bots: document.querySelectorAll('.msg.bot').length };
+    document.documentElement.dataset.motion = 'reduced'; out.reduced = move();
+    document.documentElement.dataset.motion = 'full';
+    return out;
+  });
+  check('companion face: moves only with motion on; the faces beside messages stay still', faces.mood === 'idle' && faces.full === 'f-float' && faces.reduced === 'none' && faces.moving === 0 && faces.still === faces.bots, JSON.stringify(faces));
+  await say('Breathe with me');
+  const calmRest = await faceMood();
+  await page.click('.msg.bot:last-child [data-breathe]'); await page.waitForTimeout(300);
+  const calmBreathing = await faceMood();
+  await page.click('.msg.bot:last-child [data-breathe]'); await page.waitForTimeout(300);
+  check('companion face: eyes closed and breathing with the pacer, back to rest when it stops', calmRest === 'calm' && calmBreathing === 'calm' && (await faceMood()) === 'idle', `${calmRest} / ${calmBreathing}`);
   check('AI panel offers the model choice, or says why this browser can’t run it',
     await page.evaluate(() => Boolean(document.querySelector('[data-ai-panel] [name="ai-model"]') || /WebGPU/.test(document.querySelector('[data-ai-panel]').textContent))));
   // The download check and delete, against WebLLM's cache layout in a real browser (no model download needed).
@@ -317,6 +345,32 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
     return { states: states.join(' → '), left };
   });
   check('AI download check reads the model cache, and delete leaves nothing behind', aiCache.states === 'none → partial → complete → none' && aiCache.left === 0, JSON.stringify(aiCache));
+  // Free up space: a downloaded model shows its real size (from WebLLM's manifest) with a clear button to delete it.
+  const fakeModel = () => page.evaluate(async () => {
+    const base = 'https://huggingface.co/mlc-ai/Qwen3-1.7B-q4f16_1-MLC/resolve/main/';
+    const put = async (n, u, b = 'x') => (await caches.open(n)).put(u, new Response(b));
+    await put('webllm/model', base + 'tensor-cache.json', JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin', nbytes: 6e8 }, { dataPath: 'params_shard_1.bin', nbytes: 4.7e8 }] }));
+    await put('webllm/model', base + 'params_shard_0.bin');
+    await put('webllm/model', base + 'params_shard_1.bin');
+  });
+  const confirmDelete = async () => { await page.waitForSelector('dialog[open]'); const label = await page.textContent('dialog[open] button[value="ok"]'); await page.click('dialog[open] button[value="ok"]'); await page.waitForTimeout(500); return label; };
+  const lastToast = () => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].at(-1)?.textContent || '');
+  await fakeModel();
+  await go('#/settings');
+  await go('#/chat');
+  await page.waitForSelector('[data-ai-free]');
+  const space1 = await page.evaluate(() => ({ text: document.querySelector('[data-ai-space]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-ai-free]').textContent.trim() }));
+  await page.click('[data-ai-free]');
+  const confirm1 = await confirmDelete();
+  const space1After = await page.evaluate(() => document.querySelector('[data-ai-space]')?.textContent || '');
+  check('free up space: the companion shows the model’s size and frees it in two clicks', /Balanced model/.test(space1.text) && /1\.0 GB/.test(space1.text) && /downloaded/.test(space1.text) && space1.button === 'Free up 1.0 GB'
+    && /Delete and free 1\.0 GB/.test(confirm1) && /No AI files are stored/.test(space1After) && /1\.0 GB freed\. No AI files are left/.test(await lastToast()), JSON.stringify({ space1, confirm1, space1After }));
+  await fakeModel();
+  await go('#/settings');
+  await page.waitForSelector('[data-ai-files-free]');
+  const row = (await page.textContent('[data-ai-files]')).replace(/\s+/g, ' ');
+  await page.click('[data-ai-files-free]'); await confirmDelete();
+  check('free up space: Settings lists the AI files with their size and can delete them', /Balanced model · 1\.0 GB/.test(row) && /Free up 1\.0 GB/.test(row) && (await page.textContent('[data-ai-files]')).trim() === 'None downloaded' && /1\.0 GB freed/.test(await lastToast()), row);
 
   // report
   await go('#/reports');
@@ -404,15 +458,40 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await ai.waitForFunction(() => /AI on/.test(document.querySelector('[data-mode-label]').textContent), null, { timeout: 10000 });
   const progress = await ai.evaluate(() => window.__progress);
   check('companion AI: switching on shows plain-language progress, then “AI on”', progress.some((t) => /Downloading/.test(t)) && progress.some((t) => /Loading|Preparing/.test(t)), progress.join(' / '));
+  await ai.waitForFunction(() => /in use now/.test(document.querySelector('[data-ai-space]')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  const inUse = (await ai.textContent('[data-ai-space]')).replace(/\s+/g, ' ');
+  check('free up space: the model just downloaded is listed with its size, as “in use now”', /Balanced model 300\.0 MB · in use now Free up 300\.0 MB/.test(inUse), inUse);
   const aiSay = async (t, wait = 1500) => { await ai.fill('#chat-input', t); await ai.press('#chat-input', 'Enter'); await ai.waitForTimeout(wait); };
-  await aiSay('What helps when my mind races at night?');
-  const r1 = await ai.evaluate(() => {
-    const m = [...document.querySelectorAll('.msg.bot.ai')].at(-1), req = window.__engine.requests.at(-1);
-    return { strong: !!m?.querySelector('.ai-text strong'), items: m?.querySelectorAll('.ai-text li').length || 0, notes: m?.querySelectorAll('.note-n').length || 0, sources: !!m?.querySelector('.chat-sources'),
-      system: req.messages[0].role === 'system' && /\[1\]/.test(req.messages[0].content), last: req.messages.at(-1).content, thinkingOff: req.extra_body?.enable_thinking === false, stopHidden: document.querySelector('[data-stop]').hidden };
+  await ai.evaluate(() => {
+    window.__moods = [];
+    const f = document.querySelector('[data-face] .face');
+    new MutationObserver(() => window.__moods.push(f.dataset.mood)).observe(f, { attributes: true, attributeFilter: ['data-mood'] });
   });
-  check('companion AI: the reply streams in with formatting, note numbers and its sources', r1.strong && r1.items === 2 && r1.notes >= 1 && r1.sources && r1.stopHidden, JSON.stringify(r1));
-  check('companion AI: the model gets the site’s notes, the person’s words last, and thinking off', r1.system && r1.last === 'What helps when my mind races at night?' && r1.thinkingOff);
+  await aiSay('What helps when my mind races at night?');
+  const r1 = await ai.evaluate(async () => {
+    const m = [...document.querySelectorAll('.msg.bot.ai')].at(-1), req = window.__engine.requests.at(-1), last = req.messages.at(-1).content;
+    const { SYSTEM_PROMPT } = await import('./js/data/chat.js');
+    return { strong: !!m?.querySelector('.ai-text strong'), items: m?.querySelectorAll('.ai-text li').length || 0, notes: m?.querySelectorAll('.note-n').length || 0, sources: !!m?.querySelector('.chat-sources'),
+      think: /think/.test(m?.textContent || ''), system: req.messages[0].role === 'system' && req.messages[0].content === SYSTEM_PROMPT, notesInMessage: /^Notes that may help[\s\S]*\n\[1\] /.test(last),
+      wordsLast: last.endsWith('The person says:\nWhat helps when my mind races at night?'), thinkingOff: req.extra_body?.enable_thinking === false, stopHidden: document.querySelector('[data-stop]').hidden,
+      moods: window.__moods.join(' '), face: document.querySelector('[data-face] .face').dataset.mood, speed: document.querySelector('[data-ai-speed]')?.textContent || '' };
+  });
+  check('companion AI: the reply streams in with formatting, note numbers and its sources', r1.strong && r1.items === 2 && r1.notes >= 1 && r1.sources && r1.stopHidden && !r1.think, JSON.stringify(r1));
+  check('companion AI: the same system prompt every time; notes and the person’s words go in the new message; thinking off', r1.system && r1.notesInMessage && r1.wordsLast && r1.thinkingOff, JSON.stringify(r1));
+  check('companion face: thinks, talks while the words arrive, then rests', /think( listen)*.*talk/.test(r1.moods) && r1.face === 'idle', r1.moods);
+  check('companion AI: says how fast the reply came', r1.speed === 'The last reply started after 0.8 s and came at about 18 words a second.', r1.speed);
+  await aiSay('How can I stop putting things off?');
+  const reuse = await ai.evaluate(() => ({ reuse: window.__engine.reuse, sent: window.__engine.requests.length }));
+  check('companion AI: the next reply repeats the chat word for word, so the model carries on from memory', reuse.sent === 2 && reuse.reuse.join() === 'false,true', JSON.stringify(reuse));
+  await ai.evaluate(() => { window.__fakeLLMWindow = 4000; });
+  await aiSay('Why do I replay conversations in my head?', 2200);
+  const longChat = await ai.evaluate(() => {
+    const reqs = window.__engine.requests;
+    return { attempts: reqs.length - 2, lastSize: reqs.at(-1).messages.length, mode: document.querySelector('[data-mode-label]').textContent, aiReplies: document.querySelectorAll('.msg.bot.ai').length,
+      text: [...document.querySelectorAll('.msg.bot.ai')].at(-1)?.querySelector('.ai-text')?.textContent || '' };
+  });
+  await ai.evaluate(() => { window.__fakeLLMWindow = 0; });
+  check('companion AI: a chat too long for the model is sent again with less of it, and the AI stays on', longChat.attempts === 2 && longChat.lastSize < 6 && /AI on/.test(longChat.mode) && longChat.aiReplies === 3 && /come back to it later/.test(longChat.text), JSON.stringify(longChat));
   const asked = await ai.evaluate(() => window.__engine.requests.length);
   await aiSay('I want to kill myself', 1200);
   check('companion AI: crisis words get crisis help and never go to the model', (await ai.isVisible('.msg.bot:last-child .callout.crisis')) && (await ai.evaluate(() => window.__engine.requests.length)) === asked);
@@ -423,6 +502,8 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await ai.waitForTimeout(900);
   const r2 = await ai.evaluate(() => ({ text: [...document.querySelectorAll('.msg.bot.ai')].at(-1)?.querySelector('.ai-text')?.textContent || '', stopHidden: document.querySelector('[data-stop]').hidden, sendShown: !document.querySelector('[data-send-btn]').hidden }));
   check('companion AI: Stop ends a reply part-way and keeps what was said', stopShown && r2.stopHidden && r2.sendShown && /That sounds/.test(r2.text) && !/come back to it later/.test(r2.text), JSON.stringify(r2));
+  const slowNote = await ai.textContent('[data-ai-speed]');
+  check('companion AI: when replies are slow, it suggests the smaller size', /about 2 words a second\. That’s slow: the Small and quick size/.test(slowNote), slowNote);
   await ai.evaluate(() => { window.__fakeLLM = 'crash'; });
   await aiSay('What can I do when I feel lonely on weekends?');
   const r3 = await ai.evaluate(async () => ({ fallback: /answered in guide mode/.test(document.querySelector('.msg.bot:last-child').textContent), error: document.querySelector('[data-ai-panel] .note-bad')?.textContent || '',
@@ -432,7 +513,17 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await ai.waitForSelector('[data-ai-on]');
   await ai.waitForTimeout(500);
   const r4 = await ai.evaluate(() => ({ mode: document.querySelector('[data-mode-label]').textContent, aiReplies: document.querySelectorAll('.msg.bot.ai').length }));
-  check('companion AI: it stays off on the next visit, and earlier AI replies are kept', r4.mode === 'Guide mode' && r4.aiReplies === 2, JSON.stringify(r4));
+  check('companion AI: it stays off on the next visit, and earlier AI replies are kept', r4.mode === 'Guide mode' && r4.aiReplies === 4, JSON.stringify(r4));
+  await ai.waitForSelector('[data-ai-free]');
+  await ai.click('[data-ai-free]');
+  await ai.waitForSelector('dialog[open]');
+  const dialogText = (await ai.textContent('dialog[open]')).replace(/\s+/g, ' ');
+  await ai.click('dialog[open] button[value="ok"]');
+  await ai.waitForTimeout(600);
+  const freed = await ai.evaluate(() => ({ space: document.querySelector('[data-ai-space]')?.textContent || '', toast: [...document.querySelectorAll('#toasts .toast')].at(-1)?.textContent || '',
+    focus: document.activeElement?.matches('[data-ai-on], [data-ai-panel] button') || false }));
+  check('free up space: deleting the downloaded model frees its 300 MB and says so', /Delete the Balanced model\?/.test(dialogText) && /frees about 300\.0 MB/.test(dialogText) && /No AI files are stored/.test(freed.space)
+    && /300\.0 MB freed\. No AI files are left/.test(freed.toast) && freed.focus, JSON.stringify({ dialogText, ...freed }));
   await aiCtx.close();
 
   check('no JavaScript errors', errors.length === 0, errors.join(' | '));

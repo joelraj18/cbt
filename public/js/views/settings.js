@@ -9,7 +9,8 @@ import { ads } from '../lib/ads.js';
 import { ADS, SITE } from '../config.js';
 import { pageHead } from '../ui/components.js';
 import { motionPref, setMotionPref, celebrateFrom } from '../ui/motion.js';
-import { removeAllModels } from '../lib/llm.js';
+import { removeAllModels, storageReport } from '../lib/llm.js';
+import { MODELS } from '../data/chat.js';
 
 export async function settingsView() {
   const est = await store.estimate();
@@ -24,7 +25,7 @@ export async function settingsView() {
 
     <section class="card section"><h2 style="font-size:1.2rem">${icon('lock')} Your data on this device</h2>
       <dl class="kv"><dt>Storage</dt><dd>${est.backend}</dd><dt>Entries</dt><dd>${fmtNum(est.records)} (${fmtNum(kinds.exercise)} exercises · ${fmtNum(kinds.assessment)} check-ins · ${fmtNum(kinds.mood)} mood logs)</dd>
-      <dt>Size of your entries</dt><dd>${fmtBytes(est.recordsBytes)}</dd>${est.usage != null ? html`<dt>Total site storage</dt><dd>${fmtBytes(est.usage)} used${est.quota ? ` of ${fmtBytes(est.quota)} available` : ''} (includes the offline copy of the site)</dd>` : ''}<dt>Sent to servers</dt><dd><strong>0 bytes</strong> — there is no server-side storage</dd></dl></section>
+      <dt>Size of your entries</dt><dd>${fmtBytes(est.recordsBytes)}</dd>${est.usage != null ? html`<dt>Total site storage</dt><dd>${fmtBytes(est.usage)} used${est.quota ? ` of ${fmtBytes(est.quota)} available` : ''} (includes the offline copy of the site)</dd>` : ''}<dt>On-device AI</dt><dd data-ai-files>Checking…</dd><dt>Sent to servers</dt><dd><strong>0 bytes</strong> — there is no server-side storage</dd></dl></section>
 
     <section class="card section"><h2 style="font-size:1.2rem">${icon('download')} Back up & move your data</h2>
       <p class="small muted">Browsers can clear site data (e.g. in private mode or after "clear browsing data"). Download a backup regularly. Add a passphrase to encrypt it with AES-256 — without the passphrase nobody can read it, including you.</p>
@@ -41,6 +42,20 @@ export async function settingsView() {
 
   const mount = (root) => {
     const status = (t) => { root.querySelector('[data-io-status]').textContent = t; };
+    // The companion's optional AI model is the biggest thing a browser keeps for this site, so it gets its own line.
+    const aiFiles = root.querySelector('[data-ai-files]');
+    const modelName = (id) => MODELS.find((x) => x.model === id || x.fallback === id)?.name || id;
+    let aiTotal = 0;
+    const drawAiFiles = async () => {
+      const r = await storageReport();
+      if (!aiFiles.isConnected) return;
+      aiTotal = r.total;
+      aiFiles.innerHTML = String(r.any
+        ? html`${r.models.length ? r.models.map((m) => `${modelName(m.modelId)} model${m.state === 'partial' ? ' (unfinished)' : ''}`).join(', ') : 'AI program files'} · <strong>${fmtBytes(r.total)}</strong>
+          <span class="cluster" style="margin-top:6px"><button type="button" class="btn small danger" data-ai-files-free>${icon('trash')} Free up ${fmtBytes(r.total)}</button><a class="btn small ghost" href="#/chat">Open the companion</a></span>`
+        : html`None downloaded`);
+    };
+    drawAiFiles();
     const exportFile = async (encrypt) => {
       const t0 = perf.now();
       let data = await store.exportAll();
@@ -57,6 +72,13 @@ export async function settingsView() {
       status(`Backup created in ${fmtMs(ms)} (${fmtBytes(new Blob([json]).size)}).`);
     };
     const offs = [
+      on(root, 'click', '[data-ai-files-free]', async () => {
+        if (!(await confirmDialog({ title: 'Delete the AI files?', body: `This frees about ${fmtBytes(aiTotal)} on this device and switches the companion's AI off. Guide mode keeps working, and you can download it again any time.`, confirm: `Delete and free ${fmtBytes(aiTotal)}`, danger: true }))) return;
+        const before = aiTotal;
+        await removeAllModels();
+        await drawAiFiles();
+        toast(`Done: ${fmtBytes(Math.max(0, before - aiTotal))} freed on this device.`);
+      }),
       on(root, 'click', '[data-theme-set]', (e, b) => { const v = b.dataset.themeSet; if (v === 'system') { pref.del('theme'); document.documentElement.removeAttribute('data-theme'); } else { pref.set('theme', v); document.documentElement.setAttribute('data-theme', v); } root.querySelectorAll('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }),
       on(root, 'click', '[data-motion-set]', (e, b) => { setMotionPref(b.dataset.motionSet); root.querySelectorAll('[data-motion-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.motionSet === 'full') celebrateFrom(b, { count: 40 }); }),
       on(root, 'click', '[data-text-set]', (e, b) => { const v = b.dataset.textSet; if (v === 'large') { pref.set('text', 'large'); document.documentElement.setAttribute('data-text', 'large'); } else { pref.del('text'); document.documentElement.removeAttribute('data-text'); } root.querySelectorAll('[data-text-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }),

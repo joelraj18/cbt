@@ -57,11 +57,18 @@ export const ACTIVITIES = {
   high: ['Do 20 minutes of exercise you enjoy', 'Work on an important task for 25 minutes', 'Meet someone for a coffee or a walk', 'Cook something new', 'Spend 30 minutes on a hobby', 'Plan something to look forward to this week'],
 };
 
-/** Optional on-device AI models (WebLLM). Sizes are approximate downloads; memory is what the GPU needs. */
+/** Optional on-device AI models (WebLLM). Sizes are approximate downloads; memory is what the GPU needs.
+ *  gen: sampling settings from each model maker's recommendations (Qwen2.5-Instruct defaults; Qwen3 in
+ *  non-thinking mode, with a mild presence penalty against the loops small quantised models can fall into).
+ *  notes: how many notes from the site a message may carry (the smallest model does best with fewer).
+ *  maxTokens: the longest reply, a little over the 2–5 sentences the prompt asks for. */
 export const MODELS = [
-  { id: 'small', name: 'Small and quick', model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', fallback: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC', download: '≈ 0.3 GB', memory: '≈ 1 GB', note: 'Works on most laptops and many phones. Simple answers.' },
-  { id: 'balanced', name: 'Balanced', model: 'Qwen3-1.7B-q4f16_1-MLC', fallback: 'Qwen3-1.7B-q4f32_1-MLC', download: '≈ 1 GB', memory: '≈ 2 GB', note: 'Better conversations. Needs a recent computer.', recommended: true, thinking: true },
-  { id: 'best', name: 'Most capable', model: 'Qwen3-4B-q4f16_1-MLC', fallback: 'Qwen3-4B-q4f32_1-MLC', download: '≈ 2.3 GB', memory: '≈ 3.5 GB', note: 'The most thoughtful replies. Needs a powerful computer with a good graphics chip.', thinking: true },
+  { id: 'small', name: 'Small and quick', model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', fallback: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC', download: '≈ 0.3 GB', memory: '≈ 1 GB', note: 'Works on most laptops and many phones. Simple answers.',
+    notes: 2, maxTokens: 300, gen: { temperature: 0.7, top_p: 0.8, repetition_penalty: 1.05 } },
+  { id: 'balanced', name: 'Balanced', model: 'Qwen3-1.7B-q4f16_1-MLC', fallback: 'Qwen3-1.7B-q4f32_1-MLC', download: '≈ 1 GB', memory: '≈ 2 GB', note: 'Better conversations. Needs a recent computer.', recommended: true, thinking: true,
+    notes: 3, maxTokens: 380, gen: { temperature: 0.7, top_p: 0.8, presence_penalty: 0.5, frequency_penalty: 0.2 } },
+  { id: 'best', name: 'Most capable', model: 'Qwen3-4B-q4f16_1-MLC', fallback: 'Qwen3-4B-q4f32_1-MLC', download: '≈ 2.3 GB', memory: '≈ 3.5 GB', note: 'The most thoughtful replies. Needs a powerful computer with a good graphics chip.', thinking: true,
+    notes: 3, maxTokens: 420, gen: { temperature: 0.7, top_p: 0.8, presence_penalty: 0.5, frequency_penalty: 0.2 } },
 ];
 export const MODEL_BY_ID = Object.fromEntries(MODELS.map((m) => [m.id, m]));
 
@@ -73,6 +80,6 @@ How to reply:
 - First show you understand how the person feels. Then offer one CBT idea or one small next step, or ask one gentle question.
 - Use CBT skills: notice thinking traps (all-or-nothing, overgeneralising, mental filter, discounting the positive, mind reading, fortune telling, catastrophising, emotional reasoning, should statements, labelling, personalising, magnifying, compare and despair, permission-giving thoughts), weigh up the evidence, find a balanced thought the person can believe, plan small activities, face fears in small steps, worry time, slow breathing, problem solving and self-compassion.
 - Suggest balanced, believable thoughts, not over-the-top positivity.
-- If notes are given below, use them when they help and say which source you used. If you are not sure, say so.
+- Some messages come with numbered notes from this website. Use a note when it helps and mention its number, like [1]. If you are not sure, say so.
 - Never give medical or medication advice. Suggest talking to a doctor or therapist when problems are serious or lasting.
 - If the person mentions suicide, self-harm, harming someone, abuse or being in danger, say you are worried about them and ask them to contact emergency services or a crisis line now.`;

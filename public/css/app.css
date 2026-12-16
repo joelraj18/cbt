@@ -1353,9 +1353,90 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 .msg.me { justify-content: flex-end; }
 .msg .bubble { margin: 0; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--surface-2); line-height: 1.5; overflow-wrap: anywhere; }
 .msg.me .bubble { background: var(--grad-primary); color: var(--c-on); border-radius: 18px 18px 6px 18px; max-width: min(82%, 560px); white-space: pre-wrap; box-shadow: var(--shadow); }
-.bot-face { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--joy-sky), var(--joy-lav)); color: #fff; box-shadow: var(--shadow); }
-.msg.ai .bot-face { background: linear-gradient(135deg, var(--joy-pink), var(--joy-sun)); }
-.bot-face .icon { width: 18px; height: 18px; }
+.bot-face { flex: none; position: relative; width: 38px; height: 38px; display: grid; place-items: center; }
+.bot-face .face { width: 44px; height: 44px; margin: -3px; }
+.bot-ai { position: absolute; right: -3px; bottom: -2px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--joy-pink), var(--joy-sun)); box-shadow: 0 0 0 2px var(--surface); }
+.bot-ai .icon { width: 11px; height: 11px; }
+
+/* The companion's face (ui/face.js): one drawing, every expression; CSS picks the parts for data-mood. */
+.face { --face-skin: #8db4ff; --face-edge: #6a91e6; --face-ink: #1f2547; --face-leaf: #22a985; --face-cheek: #ff8fb8; --face-tongue: #ff8a9a; --face-extra: #9d8ff5; --face-spark: #ffc53d; --face-heart: #f45fa4;
+  display: block; width: 100%; height: 100%; overflow: visible; }
+.face .f-skin { fill: var(--face-skin); stroke: var(--face-edge); stroke-width: 1.2; }
+.face .f-shine { fill: #fff; opacity: .34; }
+.face .f-ink { fill: var(--face-ink); }
+.face .f-glint { fill: #fff; }
+.face .f-stem { fill: none; stroke: var(--face-leaf); stroke-width: 2.4; stroke-linecap: round; }
+.face .f-leaf { fill: var(--face-leaf); }
+.face .f-cheeks { fill: var(--face-cheek); opacity: .5; }
+.face .f-brow, .face .f-happy path, .face .f-closed path, .face .f-smile, .face .f-soft { fill: none; stroke: var(--face-ink); stroke-linecap: round; stroke-linejoin: round; }
+.face .f-brow { stroke-width: 2.2; }
+.face .f-happy path, .face .f-closed path { stroke-width: 2.9; }
+.face .f-smile { stroke-width: 2.6; }
+.face .f-soft { stroke-width: 2.4; }
+.face .f-tongue { fill: var(--face-tongue); }
+.face .f-dots { fill: var(--face-extra); }
+.face .f-sparkles { fill: var(--face-spark); }
+.face .f-heart { fill: var(--face-heart); }
+.face :is(.f-move, .f-tilt, .f-look, .f-eyes, .f-eye-shape, .f-brow, .f-brows, .f-open, .f-sprout, .f-dots circle, .f-sparkles path, .f-heart) { transform-box: fill-box; transform-origin: center; }
+.face .f-sprout { transform-origin: 50% 100%; }
+.face .f-open { transform-origin: 50% 0; }
+/* What each mood shows */
+.face :is(.f-happy, .f-closed, .f-brows, .f-soft, .f-o, .f-open, .f-dots, .f-sparkles, .f-heart) { opacity: 0; }
+.face:is([data-mood="listen"], [data-mood="care"], [data-mood="steady"]) .f-brows { opacity: 1; }
+.face:is([data-mood="think"], [data-mood="talk"], [data-mood="cheer"], [data-mood="steady"]) .f-smile { opacity: 0; }
+.face[data-mood="think"] :is(.f-o, .f-dots) { opacity: 1; }
+.face:is([data-mood="talk"], [data-mood="cheer"]) .f-open { opacity: 1; }
+.face[data-mood="steady"] .f-soft { opacity: 1; }
+.face:is([data-mood="cheer"], [data-mood="calm"]) .f-eyes { opacity: 0; }
+.face[data-mood="cheer"] :is(.f-happy, .f-sparkles) { opacity: 1; }
+.face[data-mood="calm"] .f-closed { opacity: 1; }
+.face[data-mood="care"] .f-heart { opacity: 1; }
+.face[data-mood="cheer"] .f-cheeks { opacity: .85; }
+.face[data-mood="steady"] .f-cheeks { opacity: .2; }
+/* Poses (shown in every motion setting; only the movement is optional) */
+.face[data-mood="listen"] .f-eye-shape { transform: scale(1.08); }
+.face[data-mood="listen"] .f-brows { transform: translateY(-1.3px); }
+.face[data-mood="think"] .f-look { transform: translate(1.8px, -1.9px); }
+.face[data-mood="think"] .f-tilt { transform: rotate(-4deg); }
+.face[data-mood="care"] .f-eye-shape { transform: scaleY(.8); }
+.face[data-mood="care"] .f-brow-l { transform: rotate(-15deg); }
+.face[data-mood="care"] .f-brow-r { transform: rotate(9deg); }
+.face[data-mood="care"] .f-tilt { transform: rotate(4deg); }
+.face[data-mood="cheer"] .f-open { transform: scale(1.14); }
+.face[data-mood="steady"] .f-brows { transform: translateY(.7px); }
+.face[data-mood="steady"] .f-brow-l { transform: rotate(-6deg); }
+.face[data-mood="steady"] .f-brow-r { transform: rotate(6deg); }
+/* Movement: only with motion on, and never on the small faces beside messages */
+:root[data-motion="full"] .face:not(.still) :is(g, path, ellipse, circle) { transition: opacity .22s ease, transform .42s cubic-bezier(.34, 1.4, .64, 1); }
+:root[data-motion="full"] .face:not(.still) .f-eyes { animation: f-blink 5.6s var(--blink-delay, 0s) infinite; }
+:root[data-motion="full"] .face:not(.still) .f-move { animation: f-float 4.6s ease-in-out infinite; }
+:root[data-motion="full"] .face:not(.still) .f-sprout { animation: f-sway 3.8s ease-in-out infinite; }
+:root[data-motion="full"] .face:not(.still)[data-mood="talk"] .f-open { animation: f-talk .24s ease-in-out infinite alternate; }
+:root[data-motion="full"] .face:not(.still)[data-mood="think"] .f-dots circle { animation: f-dot 1.2s ease-in-out infinite; }
+:root[data-motion="full"] .face:not(.still)[data-mood="think"] .f-dots circle:nth-child(2) { animation-delay: .18s; }
+:root[data-motion="full"] .face:not(.still)[data-mood="think"] .f-dots circle:nth-child(3) { animation-delay: .36s; }
+:root[data-motion="full"] .face:not(.still)[data-mood="cheer"] .f-move { animation: f-hop .6s cubic-bezier(.34, 1.56, .64, 1) 3; }
+:root[data-motion="full"] .face:not(.still)[data-mood="cheer"] .f-sparkles path { animation: f-spark 1.1s ease-out 2 both; }
+:root[data-motion="full"] .face:not(.still)[data-mood="cheer"] .f-sparkles path:nth-child(2) { animation-delay: .15s; }
+:root[data-motion="full"] .face:not(.still)[data-mood="cheer"] .f-sparkles path:nth-child(3) { animation-delay: .3s; }
+:root[data-motion="full"] .face:not(.still)[data-mood="cheer"] .f-sparkles path:nth-child(4) { animation-delay: .08s; }
+:root[data-motion="full"] .face:not(.still)[data-mood="care"] .f-heart { animation: f-heart 2.8s ease-out 2 forwards; }
+:root[data-motion="full"] .face:not(.still)[data-mood="calm"] .f-move { animation: f-breathe 10s ease-in-out infinite; }
+:root[data-motion="full"] .face:not(.still)[data-mood="steady"] :is(.f-move, .f-sprout) { animation: none; }
+@keyframes f-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes f-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes f-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes f-talk { from { transform: scale(1, .3); } to { transform: scale(1.04, 1.05); } }
+@keyframes f-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-2.6px); opacity: 1; } }
+@keyframes f-hop { 0%, 100% { transform: translateY(0) scale(1); } 35% { transform: translateY(-5px) scale(1.04); } 62% { transform: translateY(0) scale(1.03, .97); } }
+@keyframes f-spark { 0% { transform: scale(0) rotate(0); opacity: 0; } 35% { transform: scale(1.15) rotate(30deg); opacity: 1; } 100% { transform: scale(.5) rotate(70deg); opacity: 0; } }
+@keyframes f-heart { 0% { transform: translateY(3px) scale(.6); opacity: 0; } 22% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-9px) scale(1); opacity: 0; } }
+/* In for 4 seconds, out for 6: the same rhythm as the breathing pacer */
+@keyframes f-breathe { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.08); } }
+.chat-face { position: relative; flex: none; width: 50px; height: 50px; margin: -8px 0 -6px -4px; }
+.chat-face .chat-dot { position: absolute; right: 2px; bottom: 4px; box-shadow: 0 0 0 2px var(--surface); }
+.chat-fab-icon .face { width: 36px; height: 36px; margin: -6px -4px -4px; }
+:root[data-motion="full"] .chat-fab:is(:hover, :focus-visible) .face .f-move { animation: f-hop .6s cubic-bezier(.34, 1.56, .64, 1) 1; }
 .bot-parts { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; max-width: 660px; align-items: flex-start; }
 .ai-text p { margin: 0 0 8px; } .ai-text p:last-child { margin-bottom: 0; }
 .ai-text ul { margin: 2px 0 8px; padding-left: 20px; } .ai-text li { margin: 2px 0; }
@@ -1411,6 +1492,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 .model-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .model-pick[disabled] .model-opt { cursor: default; }
 .ai-progress { margin: 8px 0; } .ai-progress progress { width: 100%; height: 10px; accent-color: var(--c-purple); } .ai-progress p { margin: 4px 0 0; }
+/* Space the AI takes on this device, and the buttons that free it */
+.ai-space { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ai-space h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: .95rem; }
+.ai-space h3 .icon { width: 16px; height: 16px; }
+.ai-space-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.ai-space-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.ai-space-name { display: grid; gap: 1px; min-width: 0; }
+.ai-space-size { font-variant-numeric: tabular-nums; }
+.ai-speed { margin: 10px 0 0; }
+.ai-speed:empty { display: none; }
 .note-bad, .note-good { padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text); }
 .note-bad { background: var(--danger-soft); } .note-good { background: var(--good-soft); }
 .note-good .icon { width: 16px; height: 16px; vertical-align: -3px; }
@@ -1641,7 +1732,7 @@ hr { border-top-color: var(--groove-dark); box-shadow: 0 1px 0 var(--groove-ligh
 .line-hero { background: var(--grain), linear-gradient(140deg, color-mix(in srgb, var(--joy-lav-soft) 85%, var(--surface)), color-mix(in srgb, var(--joy-pink-soft) 55%, var(--surface)) 60%, color-mix(in srgb, var(--joy-sun-soft) 60%, var(--surface))); box-shadow: var(--shadow); }
 .finder-cta { background: var(--grain), linear-gradient(120deg, color-mix(in srgb, var(--joy-sky-soft) 85%, var(--surface)), color-mix(in srgb, var(--joy-pink-soft) 60%, var(--surface))); }
 .how-num { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 8px 18px -10px rgba(44, 95, 216, .6); }
-.guide-mark, .fc-icon, .bot-face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .14), var(--glow-primary); }
+.guide-mark, .fc-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .14), var(--glow-primary); }
 .path-card-title .lvl, .pb-level, .trap-num { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
 
 /* The chat: a lit band on top, paper bubbles, glossy bubbles for what you write, a recessed dock for typing */
@@ -1794,6 +1885,12 @@ hr { border-top-color: var(--groove-dark); box-shadow: 0 1px 0 var(--groove-ligh
   /* Shapes drawn only by a gradient need a real edge and fill to stay visible. */
   .chat-fab { background-color: Canvas; border: 2px solid LinkText; }
   .msg.me .bubble { border: 1px solid CanvasText; }
+  /* The companion's face keeps its shape and features in system colours. */
+  .face .f-skin { fill: Canvas; stroke: CanvasText; stroke-width: 1.6; }
+  .face :is(.f-ink, .f-leaf, .f-dots, .f-sparkles, .f-heart) { fill: CanvasText; }
+  .face :is(.f-stem, .f-brow, .f-happy path, .f-closed path, .f-smile, .f-soft) { stroke: CanvasText; }
+  .face :is(.f-shine, .f-cheeks, .f-tongue, .f-glint) { display: none; }
+  .bot-ai { background: Canvas; border: 1px solid CanvasText; color: CanvasText; }
 }
 @media print {
   .hero-blobs, .welcome-art::before, .welcome-art::after { display: none !important; }
