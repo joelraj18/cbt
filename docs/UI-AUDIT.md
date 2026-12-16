@@ -242,6 +242,31 @@ Three requests: a clear way to free the gigabyte a model takes, faster and bette
 - **A face with healthy expressions.** An original character, a periwinkle rounded face with a two-leaf sprout, drawn in about 2.3 KB of inline SVG. One drawing holds every expression and CSS picks the parts: *idle* (smile, blink, sprout sways), *listen* while you type (wider eyes, brows up), *think* (looks up, thought dots), *talk* (the mouth moves as each piece of the reply arrives, and goes back to thinking if the words pause), *cheer* (happy eyes, a hop and sparkles, for a finished thought record or good news you share), *care* (soft eyes, kind brows, a head tilt and a small heart, when something is hard), *calm* (eyes closed, breathing in for 4 seconds and out for 6 with the pacer) and *steady* (calm and still, no bouncing, with crisis help). The faces model healthy responses rather than mirroring distress: never a sad or alarmed face, and a cheer only for news the person reports about themselves (“What helps…?” or “I don't feel better” don't count).
 - **Where it moves.** Only the face in the chat header moves. The faces beside messages stay still, the floating button's face stays still (the button already bobs) and hops once when pointed at, and with *Calm* or reduced motion every face holds its pose. The face is decoration, hidden from screen readers; in forced colours it is drawn in the system's text colours.
 
+## Round 7: saving the chat as a PDF
+
+The request: a save feature for the companion that keeps the chat as a PDF, with a good UI.
+
+- **One button, one short dialog.** *Save as PDF* sits beside *New chat* in the chat's header. It opens a dialog with:
+  - a small paper sheet that shows what the file will look like;
+  - a *Title*, filled in as "My CBT companion chat";
+  - an option to keep the notes and sources the companion used, shown only when there are some;
+  - a reminder that the file holds what you wrote.
+
+  Focus starts in the title, Enter saves, and Cancel or Escape puts focus back on the button. *Save PDF* makes the file and saves it to your downloads, for example `my-cbt-companion-chat-2026-12-16.pdf`. A message gives the file name and the number of pages, and the face cheers. If you haven't said anything yet, a gentle note says there is nothing to save instead of making an empty file.
+- **No print dialog, and nothing uploaded.** Printing the page was ruled out: browsers add their own headers and footers, the result follows the screen layout rather than a document, and people would have to find "Save as PDF" in a print menu. Instead a small PDF writer in the site's own code makes the file on the device. It is about 20 KB compressed and loads only when you save.
+- **It looks like the chat.** The pages are A4.
+  - The header band uses the site's teal-to-violet gradient and shows the companion's face, the title, when the chat was saved and how many messages it has.
+  - Your messages sit on the right in the same gradient as on screen. The companion's replies sit on the left, each with its face in the mood it had. The face is drawn from the same shapes as the face on the page, now shared in `lib/face.js`. AI replies carry a small badge.
+  - Each message has its time above it, and each new day has a divider.
+  - The thought record summary, thinking traps, worked examples, self-talk lines, breathing and crisis help appear as full cards in their on-screen colours. Reply buttons are left out.
+  - Links in the file open the site's pages: crisis lines, sources and the breathing pacer.
+  - Every page has a footer with the title and *Page 2 of 5*. The file ends with a short note on what it is (a private copy; a self-help guide, not a therapist) and where to get help now.
+- **Text that stays text.** The words are real text in the standard Helvetica fonts, laid out with their real glyph widths. Lines wrap exactly, and the text can be searched and copied. Those fonts can't show emoji or other scripts (Arabic, Cyrillic or Japanese, for example), so that text is drawn on a canvas at three times the size and placed as images, and nothing is lost.
+- **Page breaks.** A message splits between pages only between lines. Small cards and headings stay whole, and no page starts or ends with a single stray line of a message.
+- **Size and speed.** A short chat makes one page of about 5 KB, and a six-page chat with every kind of card makes about 24 KB. A 162-message chat made 15 pages and 49 KB in about 60 ms.
+- **A fix found on the way.** In the chat, an AI reply whose list came after a lead-in line ("Try this:", then "- one") showed the dashes as text. One parser (`lib/aitext.js`) now formats AI replies for both the chat and the PDF, and numbered lists show as numbered lists.
+- **The header on phones.** With two buttons in the header, the labels wrapped between 375 and 560 px, and *On-device AI* overlapped the buttons between 361 and 375 px. Below 560 px the labels now shorten to *PDF* and *New*. Below 370 px they become icons, with their full names kept for screen readers. The header stays on one row from 320 px up.
+
 ## Accessibility and quality results
 
 Latest results, from the round 3 pass:
@@ -252,6 +277,7 @@ Latest results, from the round 3 pass:
 | Round 4 (two-minute pages) | **0 axe violations** on the reads and exercise lists, three reads, two timers (idle, running and finished), Today, Learn, an area page, Explore, Toolbox, Progress, Journal and search, in light and dark at 1280 px and 390 px (64 scans). **0 overflow** across 326 renders of every new page at 320 px and 375 px. |
 | Round 5 (thinking traps) | **0 axe violations** on `#/traps` with 12 cards and with all 36 turned over, in light and dark at 1280 px and 390 px. **0 overflow** with every trap fully expanded at 320 px and 375 px. |
 | Round 6 (face, speed, space) | **0 axe violations** on the floating button, the companion (faces in several moods, the space list), Settings (the AI files row, and with the delete dialog open) in light and dark at 1280 px and 390 px, and on AI mode with the speed line (20 scans). **0 overflow** on the companion, Settings and a content page at 320 px and 375 px. 128/128 unit tests and 100/100 end-to-end checks, including each face change, the model carrying on from its memory, the speed line and the slow-reply hint, and freeing a model from the companion and from Settings. |
+| Round 7 (save as PDF) | **0 axe violations** on the companion with the Save-as-PDF dialog open, in light and dark at 1280, 390, 375 and 320 px (6 scans). **0 overflow** of the page or the dialog at those widths, and the header stays one row from 320 px to 980 px. Every test file passed pypdf's strict reader and poppler (`pdfinfo`, `pdftotext` and rendering), and pdf.js read back the file the end-to-end test downloads. 142/142 unit tests (14 new: the writer's structure and encoding, wrapping, the AI-text parser, whole chats read back, the crisis text matching the site, and the face in every mood) and 106/106 end-to-end checks (6 new). |
 | Horizontal overflow | **0** across 248 page renders: every page, area, exercise, check-in, trap and programme, at 320 px (light) and 375 px (dark). |
 | Internal links | 0 broken |
 | Unit tests | **112 pass**, including 16 for the companion: crisis first even mid-exercise, the full thought record and its saved data, the worry tree, small steps, self-kindness, trap replies, retrieval from the guide and from a PDF, AI prompt building, routing, the AI download check and delete, and backups. |
@@ -286,4 +312,5 @@ Latest results, from the round 3 pass:
 - **Test with real people.** Five to eight people, including some with low mood or anxiety, should try the first five minutes (home → Find my path → level 1). Measure time to first completed level and where they hesitate.
 - **Clinical review.** Have a clinician review the path rules and the gentle path, using the existing [clinical review kit](CLINICAL-REVIEW.md).
 - **Try the on-device AI on real devices.** Test it on a mid-range laptop, an Android phone and an iPhone with WebGPU. Measure download and first-reply times, and read 50 replies against the system prompt's rules (kind, short, no medical advice, crisis instruction).
+- **Open saved chats in more PDF readers.** Saved files were checked here with pypdf, poppler and pdf.js. Open one, including a chat with emoji, in Adobe Acrobat, Apple Preview (macOS and iOS), the built-in viewers in Chrome and Edge, and an Android viewer. The file is not a tagged PDF (it has no structure tree for screen readers), so for now the chat page is the accessible version. Tagging would be the next step.
 - **Clinical review of the companion.** Ask a clinician to review the guided scripts and the AI system prompt with the [clinical review kit](CLINICAL-REVIEW.md), before promoting the companion widely.

@@ -285,6 +285,9 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   await go('#/chat');
   await page.waitForSelector('[data-log] .msg');
   check('floating chat button hides on the companion page', await page.evaluate(() => document.querySelector('.chat-fab-box').hidden));
+  const toastText = () => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].at(-1)?.textContent || '');
+  await page.click('[data-save-pdf]'); await page.waitForTimeout(300);
+  check('save as PDF: nothing to save before you’ve said anything (no dialog, a gentle note)', /Nothing to save yet/.test(await toastText()) && !(await page.$('dialog.pdf-dialog')), await toastText());
   // The companion's face: one live face in the header; every change of expression is recorded.
   const faceMood = () => page.evaluate(() => document.querySelector('[data-face] .face')?.dataset.mood);
   check('companion face: a face in the header, resting', (await faceMood()) === 'idle');
@@ -324,6 +327,36 @@ const check = (name, ok, detail = '') => { results.push([name, ok]); console.log
   const calmBreathing = await faceMood();
   await page.click('.msg.bot:last-child [data-breathe]'); await page.waitForTimeout(300);
   check('companion face: eyes closed and breathing with the pacer, back to rest when it stops', calmRest === 'calm' && calmBreathing === 'calm' && (await faceMood()) === 'idle', `${calmRest} / ${calmBreathing}`);
+  // Save the chat as a PDF: a dialog first (title, notes), then a real .pdf made on this device, read back here with pdf.js.
+  const sourceTitle = await page.evaluate(() => document.querySelector('.chat-source :is(a, strong)')?.textContent || '');
+  await page.click('[data-save-pdf]');
+  await page.waitForSelector('dialog.pdf-dialog[open]');
+  const dlg = await page.evaluate(() => ({ title: document.querySelector('#pdf-title').value, focus: document.activeElement?.id, sources: document.querySelector('[data-pdf-sources]')?.checked,
+    named: document.querySelector('dialog.pdf-dialog').getAttribute('aria-labelledby') === 'pdf-dlg-title', text: document.querySelector('dialog.pdf-dialog').textContent.replace(/\s+/g, ' ') }));
+  check('save as PDF: the dialog offers a title and the notes, focus in the title', dlg.title === 'My CBT companion chat' && dlg.focus === 'pdf-title' && dlg.sources === true && dlg.named && /All \d+ messages/.test(dlg.text) && /Nothing is uploaded/.test(dlg.text), JSON.stringify({ ...dlg, text: undefined }));
+  await page.click('dialog.pdf-dialog [data-cancel]'); await page.waitForTimeout(200);
+  check('save as PDF: Cancel closes it and puts focus back on the button', !(await page.$('dialog.pdf-dialog')) && (await page.evaluate(() => document.activeElement?.matches('[data-save-pdf]'))));
+  await page.click('[data-save-pdf]');
+  await page.waitForSelector('dialog.pdf-dialog[open]');
+  await page.fill('#pdf-title', 'Chat with my companion');
+  await page.evaluate(() => { window.__moods = []; });
+  const [pdfDl] = await Promise.all([page.waitForEvent('download'), page.click('dialog.pdf-dialog button[value="ok"]')]);
+  const pdfBytes = require('fs').readFileSync(await pdfDl.path());
+  const readBack = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const r = await (await import('./js/lib/pdf.js')).readPdf(new File([bytes], 'chat.pdf', { type: 'application/pdf' }));
+    return { title: r.title, numPages: r.numPages, text: r.pages.join('\n').replace(/\s+/g, ' '), last: r.pages.at(-1).replace(/\s+/g, ' ') };
+  }, pdfBytes.toString('base64'));
+  await page.waitForTimeout(300);
+  const saved = { name: pdfDl.suggestedFilename(), head: pdfBytes.subarray(0, 8).toString('latin1'), toast: await toastText(), moods: await page.evaluate(() => window.__moods.join(' ')),
+    button: await page.evaluate(() => { const b = document.querySelector('[data-save-pdf]'); return b.textContent.trim() + (b.hasAttribute('aria-busy') ? ' (busy)' : ''); }) };
+  check('save as PDF: downloads a real PDF named after the title and the day', /^chat-with-my-companion-\d{4}-\d\d-\d\d\.pdf$/.test(saved.name) && /^%PDF-1\.7/.test(saved.head), JSON.stringify(saved));
+  check('save as PDF: pdf.js reads it back: title, your words, the record, the crisis help, the source, page numbers',
+    readBack.title === 'Chat with my companion' && readBack.numPages >= 2 && readBack.text.includes('Waiting for a reply to my message') && readBack.text.includes('Your thought record')
+    && readBack.text.includes('If you are thinking about suicide or self-harm') && readBack.text.includes(`From ${sourceTitle}`) && readBack.text.includes('Page 1 of')
+    && readBack.last.includes(`Page ${readBack.numPages} of ${readBack.numPages}`) && !readBack.text.includes('Something else'), `${readBack.numPages} pages, source “${sourceTitle}”`);
+  check('save as PDF: says where it went, the face cheers, and the button is back', new RegExp(`Saved “${saved.name.replace(/\./g, '\\.')}”: ${readBack.numPages} pages\\. Look in your downloads\\.`).test(saved.toast)
+    && saved.moods.split(' ').includes('cheer') && saved.button === 'Save as PDF', JSON.stringify({ toast: saved.toast, moods: saved.moods, button: saved.button }));
   check('AI panel offers the model choice, or says why this browser can’t run it',
     await page.evaluate(() => Boolean(document.querySelector('[data-ai-panel] [name="ai-model"]') || /WebGPU/.test(document.querySelector('[data-ai-panel]').textContent))));
   // The download check and delete, against WebLLM's cache layout in a real browser (no model download needed).
