@@ -1439,7 +1439,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 :root[data-motion="full"] .chat-fab:is(:hover, :focus-visible) .face .f-move { animation: f-hop .6s cubic-bezier(.34, 1.56, .64, 1) 1; }
 .bot-parts { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; max-width: 660px; align-items: flex-start; }
 .ai-text p { margin: 0 0 8px; } .ai-text p:last-child { margin-bottom: 0; }
-.ai-text ul { margin: 2px 0 8px; padding-left: 20px; } .ai-text li { margin: 2px 0; }
+.ai-text :is(ul, ol) { margin: 2px 0 8px; padding-left: 20px; } .ai-text li { margin: 2px 0; }
+.ai-text :is(ul, ol):last-child { margin-bottom: 0; }
 .note-n { font-size: .72em; color: var(--text-2); font-weight: 700; }
 .msg-in { animation: msg-in .34s cubic-bezier(.2, .8, .3, 1.15) both; }
 @keyframes msg-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
@@ -1515,6 +1516,44 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--c-purple); }
 .res-group > a .icon { width: 14px; height: 14px; vertical-align: -2px; }
 .res-items { margin: 4px 0 0; padding-left: 18px; }
 .chat-how { padding-left: 18px; } .chat-how li { margin-bottom: 6px; }
+
+/* Save the chat as a PDF: header buttons and the dialog with a small paper preview (always light, like the file) */
+.chat-actions { gap: 6px; flex-wrap: nowrap; flex: none; }
+.chat-actions .btn { white-space: nowrap; }
+.chat-actions .btn[aria-busy="true"] { cursor: progress; }
+.chat-top h2 { white-space: nowrap; min-width: 0; }
+/* Narrow screens: "PDF" and "New"; the narrowest: icons only. The full words stay for screen readers. */
+@media (max-width: 560px) {
+  .chat-actions .btn { padding-inline: 10px; }
+  .chat-act-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 400px) {
+  .chat-top { gap: 8px; padding-inline: 12px; }
+  .chat-actions .btn { padding-inline: 8px; }
+}
+@media (max-width: 370px) {
+  .chat-actions .btn { min-width: 40px; padding-inline: 0; justify-content: center; }
+  .chat-act-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.pdf-dlg-head { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 6px; }
+.pdf-dlg-head h3 { margin-top: 2px; }
+.pdf-sheet { flex: none; width: 82px; height: 108px; margin: 4px 2px 0 4px; padding: 7px; border-radius: 7px; display: grid; gap: 5px; align-content: start;
+  background: #fff; border: 1px solid rgba(52, 42, 28, .14); box-shadow: 0 10px 22px -12px rgba(41, 33, 20, .45), 0 2px 4px rgba(41, 33, 20, .06); transform: rotate(-4deg); }
+.pdf-sheet-band { display: flex; align-items: center; gap: 4px; height: 25px; padding: 0 4px; border-radius: 6px; background: linear-gradient(120deg, #e6f3fd, #efecfe 55%, #fde9f3); }
+.pdf-sheet-band .face { width: 22px; height: 22px; flex: none; }
+.pdf-sheet-band i { flex: 1; height: 4px; border-radius: 2px; background: rgba(75, 55, 184, .35); }
+.pdf-sheet-msg { display: block; width: 72%; height: 9px; border-radius: 5px 5px 5px 2px; background: #f3f0ea; }
+.pdf-sheet-msg.me { justify-self: end; width: 58%; border-radius: 5px 5px 2px 5px; background: linear-gradient(120deg, #1f6f78, #2c5fd8 58%, #5a48d6); }
+.pdf-sheet-msg.short { width: 44%; }
+.pdf-dlg-note { margin: 4px 0 0; } .pdf-dlg-note .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px; }
+:root[data-motion="full"] .pdf-sheet { animation: sheet-in .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+:root[data-motion="full"] .pdf-sheet-msg { animation: sheet-line .4s ease-out both; }
+:root[data-motion="full"] .pdf-sheet-msg:nth-child(3) { animation-delay: .08s; } :root[data-motion="full"] .pdf-sheet-msg:nth-child(4) { animation-delay: .16s; }
+:root[data-motion="full"] .pdf-sheet-msg:nth-child(5) { animation-delay: .24s; } :root[data-motion="full"] .pdf-sheet-msg:nth-child(6) { animation-delay: .32s; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(10px) rotate(-11deg) scale(.92); } }
+@keyframes sheet-line { from { opacity: 0; transform: translateY(3px); } }
+@media (max-width: 420px) { .pdf-sheet { display: none; } }
+@media (forced-colors: active) { .pdf-sheet, .pdf-sheet-msg, .pdf-sheet-band { forced-color-adjust: none; } }
 
 /* The round "Talk it through" button */
 .chat-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: inline-flex; align-items: center; gap: 10px; height: 56px; min-width: 56px; padding: 0 20px 0 16px; border-radius: 999px; background: linear-gradient(135deg, #5a48d6, #be185d); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 12px 26px -10px rgba(90, 72, 214, .75), var(--shadow); transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s; }

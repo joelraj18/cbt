@@ -2,7 +2,7 @@
 // you through a thought record, the worry tree, small steps and self-kindness, spots thinking traps and answers
 // questions from this site's guide and your own PDF library. Switching on the on-device AI adds open conversation
 // with a small open model that runs inside your browser. Nothing you type is sent anywhere.
-import { html, raw, esc, on, toast, confirmDialog } from '../core/dom.js';
+import { html, raw, esc, on, toast, confirmDialog, download } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { store } from '../core/store.js';
 import { pageHead, cite, crisisCallout } from '../ui/components.js';
@@ -12,6 +12,7 @@ import { saveExercise } from '../ui/save.js';
 import { isReduced, celebrateFrom } from '../ui/motion.js';
 import { faceSVG, faceControl } from '../ui/face.js';
 import { moodFor } from '../lib/face.js';
+import { aiBlocks } from '../lib/aitext.js';
 import { fmtBytes } from '../core/format.js';
 import { EXERCISE_BY_ID } from '../data/exercises/index.js';
 import { RESOURCES, MODELS, STARTERS } from '../data/chat.js';
@@ -27,13 +28,9 @@ const safeHref = (u) => typeof u === 'string' && (/^#\/[\w\-/?=&%.~]*$/.test(u) 
 /** AI replies: plain text with paragraphs, simple lists, **bold** and [1]-style note numbers. Escaped first. */
 function aiHTML(t) {
   const inline = (s) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/\[(\d)\]/g, '<sup class="note-n">[$1]</sup>');
-  const blocks = String(t || '').split(/\n{2,}/).filter((b) => b.trim());
-  return raw(blocks.map((b) => {
-    const lines = b.split('\n').filter((l) => l.trim());
-    const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/;
-    if (lines.length && lines.every((l) => bullet.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(bullet, ''))}</li>`).join('')}</ul>`;
-    return `<p>${lines.map(inline).join('<br>')}</p>`;
-  }).join(''));
+  const items = (list) => list.map((x) => `<li>${inline(x)}</li>`).join('');
+  return raw(aiBlocks(t).map((b) => (b.kind === 'p' ? `<p>${b.text.split('\n').map(inline).join('<br>')}</p>`
+    : b.kind === 'ol' ? `<ol${b.start !== 1 ? ` start="${b.start}"` : ''}>${items(b.items)}</ol>` : `<ul>${items(b.items)}</ul>`)).join(''));
 }
 
 function chipHTML(c) {
@@ -75,6 +72,33 @@ function msgHTML(m, i, last, st) {
 
 const fmtSize = (chars) => (chars > 9500 ? `${Math.round(chars / 1000)}k characters` : `${chars} characters`);
 
+// Before saving the chat as a PDF: a title, and whether to keep the notes and sources. The little sheet shows
+// what the file will look like. Resolves { title, sources }, or null if cancelled.
+function savePdfDialog({ count, title, hasSources }) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'pdf-dialog';
+    d.setAttribute('aria-labelledby', 'pdf-dlg-title');
+    d.innerHTML = String(html`<form method="dialog"><div class="dialog-body">
+      <div class="pdf-dlg-head">
+        <div class="pdf-sheet" aria-hidden="true"><span class="pdf-sheet-band">${faceSVG({ mood: 'idle', still: true })}<i></i></span>
+          <i class="pdf-sheet-msg"></i><i class="pdf-sheet-msg me"></i><i class="pdf-sheet-msg short"></i><i class="pdf-sheet-msg me short"></i><i class="pdf-sheet-msg"></i></div>
+        <div><h3 id="pdf-dlg-title">Save this chat as a PDF</h3>
+          <p class="muted">All ${count} messages, laid out like the chat with the companion’s faces. The file is made on this device and saved to your downloads. Nothing is uploaded.</p></div>
+      </div>
+      <div class="field"><label for="pdf-title">Title</label><input id="pdf-title" type="text" maxlength="80" value="${title}" autocomplete="off"></div>
+      ${hasSources ? html`<label class="check"><input type="checkbox" data-pdf-sources checked><span>Include the notes and sources the companion used</span></label>` : ''}
+      <p class="small muted pdf-dlg-note">${icon('lock')} It holds what you wrote, so keep it somewhere private.</p>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary" value="ok">${icon('download')} Save PDF</button></div></form>`);
+    document.body.append(d);
+    const input = d.querySelector('#pdf-title'), sources = d.querySelector('[data-pdf-sources]');
+    d.querySelector('[data-cancel]').addEventListener('click', () => d.close('cancel'));
+    d.addEventListener('close', () => { resolve(d.returnValue === 'ok' ? { title: input.value.trim() || title, sources: sources ? sources.checked : true } : null); d.remove(); });
+    d.showModal();
+  });
+}
+
 export async function chatView({ query = {} } = {}) {
   const st = await getSelfTalk();
   const saved = (await store.kvGet(KEY, null)) || {};
@@ -99,7 +123,7 @@ export async function chatView({ query = {} } = {}) {
       <section class="card chat-card" aria-labelledby="h-chat">
         <div class="chat-top">
           <h2 class="h4" id="h-chat"><span class="chat-face" data-face>${faceSVG({ mood: 'idle' })}<span class="chat-dot" data-mode-dot></span></span> <span data-mode-label>Guide mode</span></h2>
-          <div class="cluster"><button type="button" class="btn ghost small" data-new-chat>${icon('refresh')} New chat</button></div>
+          <div class="cluster chat-actions"><button type="button" class="btn ghost small" data-save-pdf>${icon('download')}<span class="chat-act-label"><span class="chat-act-long"> Save as</span> PDF</span></button><button type="button" class="btn ghost small" data-new-chat>${icon('refresh')}<span class="chat-act-label"> New<span class="chat-act-long"> chat</span></span></button></div>
         </div>
         <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0" data-log></div>
         <div class="chat-starters" data-starters></div>
@@ -149,7 +173,7 @@ export async function chatView({ query = {} } = {}) {
     const startersEl = root.querySelector('[data-starters]');
     const aiPanel = root.querySelector('[data-ai-panel]');
     const timers = new Set();
-    let alive = true, generating = false, support = null, dl = 'none', space = null;
+    let alive = true, generating = false, saving = false, support = null, dl = 'none', space = null;
     // How much of the chat the AI is sent (see llm.PROMPT). It only shrinks if the model says a prompt was too
     // long for it, and stays that size for the rest of this chat, so earlier messages keep coming back the same.
     let promptBudget = llm.PROMPT.budget;
@@ -184,6 +208,7 @@ export async function chatView({ query = {} } = {}) {
     };
     const append = (m) => {
       const prevLast = log.lastElementChild;
+      if (!m.pending && !m.at) m.at = Date.now(); // when it was said, for the saved PDF
       chat.messages.push(m);
       if (chat.messages.length > MAX_MSGS + 20) { chat.messages = chat.messages.slice(-MAX_MSGS); renderLog(); return log.lastElementChild; }
       // The previous message's reply buttons are no longer the current choices (links to pages stay).
@@ -300,6 +325,7 @@ export async function chatView({ query = {} } = {}) {
         llm.unload();
       } finally {
         delete m.pending;
+        m.at = Date.now();
         generating = false;
         if (alive) { rerender(m, el); el = null; setBusy(false); scrollDown(); }
       }
@@ -517,6 +543,36 @@ export async function chatView({ query = {} } = {}) {
       }
     }
 
+    /* ---------- save the chat as a PDF ---------- */
+    // Made on this device (lib/chatpdf.js, loaded only when wanted) and downloaded: nothing is uploaded.
+    async function savePdf(b) {
+      if (saving) return;
+      const msgs = chat.messages.filter((m) => !m.pending);
+      if (!msgs.some((m) => m.who === 'me')) { toast('Nothing to save yet. Your chat can be saved once you’ve said something.'); return; }
+      saving = true;
+      const label = b.innerHTML;
+      try {
+        const [pdf, { rasterizeText }] = await Promise.all([import('../lib/chatpdf.js'), import('../ui/textimage.js')]);
+        const hasSources = msgs.some((m) => (m.parts || []).some((p) => p?.type === 'source' || p?.type === 'sources'));
+        const choice = await savePdfDialog({ count: pdf.savable(msgs).length, title: pdf.DEFAULT_TITLE, hasSources });
+        if (!choice || !alive) return;
+        b.setAttribute('aria-busy', 'true');
+        b.innerHTML = String(html`${icon('download')}<span class="chat-act-label"> Making PDF…</span>`);
+        const date = new Date();
+        const out = await pdf.chatPdf({ messages: msgs, title: choice.title, date, includeSources: choice.sources, selftalk: st, base: location.href.split('#')[0], rasterize: rasterizeText });
+        const name = pdf.pdfFileName(choice.title, date);
+        download(name, new Blob([out.bytes], { type: 'application/pdf' }));
+        if (alive) face.set('cheer', 2400);
+        toast(`Saved “${name}”: ${out.pages} page${out.pages === 1 ? '' : 's'}. Look in your downloads.`, { timeout: 6000 });
+      } catch (err) {
+        console.warn('Saving the chat as a PDF failed', err);
+        toast('Sorry, the PDF could not be made on this device.');
+      } finally {
+        saving = false;
+        if (b.isConnected) { b.removeAttribute('aria-busy'); b.innerHTML = label; }
+      }
+    }
+
     /* ---------- the face listens while you type ---------- */
     function listening() {
       if (generating || pacer || face.resting === 'steady') return;
@@ -550,6 +606,7 @@ export async function chatView({ query = {} } = {}) {
           toast('Saved. You can see it with your progress.', { action: 'View', onAction: () => { location.hash = '#/exercise/thought-record?tab=history'; } });
         } catch { b.disabled = false; toast('Sorry, that could not be saved.'); }
       }),
+      on(root, 'click', '[data-save-pdf]', (e, b) => savePdf(b)),
       on(root, 'click', '[data-new-chat]', async () => {
         if (generating) return;
         if (chat.messages.length > 1 && !(await confirmDialog({ title: 'Start a new chat?', body: 'This clears the conversation from this device. Anything you saved, like thought records, stays.', confirm: 'Clear and start again' }))) return;

@@ -11,33 +11,36 @@
 //   calm    eyes closed, breathing in for 4 seconds and out for 6, like the breathing pacer
 //   steady  calm and attentive, no bouncing: used with crisis help
 import { html, raw } from '../core/dom.js';
-import { MOODS } from '../lib/face.js';
+import { MOODS, FACE as F } from '../lib/face.js';
 
-const star = (x, y, s) => `M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z`;
+const ell = (e, cls = '') => `<ellipse${cls ? ` class="${cls}"` : ''} cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}"/>`;
+const dot = (c, cls = '') => `<circle${cls ? ` class="${cls}"` : ''} cx="${c.cx}" cy="${c.cy}" r="${c.r}"/>`;
+const paths = (list) => list.map((d) => `<path d="${d}"/>`).join('');
 
 // Drawn on an 80 × 80 grid: the head sits low enough to leave room for the sprout, thought dots and sparkles.
+// The shapes live in lib/face.js, so the PDF of a chat draws the same face.
 const PARTS = `
 <g class="f-move"><g class="f-tilt">
-  <g class="f-sprout"><path class="f-stem" d="M40 23C40 18 40.4 15 41 11.5"/><path class="f-leaf" d="M40.7 14.6C35.2 14.2 31.6 11.2 31 7C36.1 7.1 39.8 10.1 40.7 14.6Z"/><path class="f-leaf" d="M41 12.8C44.6 8.8 49.1 7.7 52.8 9.1C50.8 13.2 46.1 15.3 41 12.8Z"/></g>
-  <rect class="f-skin" x="13" y="22" width="54" height="48" rx="22"/>
-  <ellipse class="f-shine" cx="33" cy="30" rx="13" ry="5"/>
-  <g class="f-cheeks"><ellipse cx="23.5" cy="55.5" rx="4.6" ry="2.8"/><ellipse cx="56.5" cy="55.5" rx="4.6" ry="2.8"/></g>
-  <g class="f-brows"><path class="f-brow f-brow-l" d="M26.5 37.6Q31 35.4 35.5 37"/><path class="f-brow f-brow-r" d="M44.5 37Q49 35.4 53.5 37.6"/></g>
+  <g class="f-sprout"><path class="f-stem" d="${F.stem}"/><path class="f-leaf" d="${F.leaves[0]}"/><path class="f-leaf" d="${F.leaves[1]}"/></g>
+  <rect class="f-skin" x="${F.skin.x}" y="${F.skin.y}" width="${F.skin.width}" height="${F.skin.height}" rx="${F.skin.rx}"/>
+  ${ell(F.shine, 'f-shine')}
+  <g class="f-cheeks">${F.cheeks.map((c) => ell(c)).join('')}</g>
+  <g class="f-brows"><path class="f-brow f-brow-l" d="${F.brows[0]}"/><path class="f-brow f-brow-r" d="${F.brows[1]}"/></g>
   <g class="f-look">
-    <g class="f-eyes"><g class="f-eye-shape"><ellipse class="f-ink" cx="31" cy="46" rx="4.3" ry="5.4"/><ellipse class="f-ink" cx="49" cy="46" rx="4.3" ry="5.4"/><circle class="f-glint" cx="32.7" cy="43.6" r="1.5"/><circle class="f-glint" cx="50.7" cy="43.6" r="1.5"/></g></g>
-    <g class="f-happy"><path d="M26.5 47.8Q31 41.6 35.5 47.8"/><path d="M44.5 47.8Q49 41.6 53.5 47.8"/></g>
-    <g class="f-closed"><path d="M26.5 45.6Q31 49.6 35.5 45.6"/><path d="M44.5 45.6Q49 49.6 53.5 45.6"/></g>
+    <g class="f-eyes"><g class="f-eye-shape">${F.eyes.map((e) => ell(e, 'f-ink')).join('')}${F.glints.map((g) => dot(g, 'f-glint')).join('')}</g></g>
+    <g class="f-happy">${paths(F.happy)}</g>
+    <g class="f-closed">${paths(F.closed)}</g>
   </g>
   <g class="f-mouth">
-    <path class="f-smile" d="M34 56Q40 61.6 46 56"/>
-    <path class="f-soft" d="M35 57.4Q40 59.2 45 57.4"/>
-    <ellipse class="f-o f-ink" cx="40" cy="57.6" rx="2.5" ry="2.9"/>
-    <g class="f-open"><path class="f-ink" d="M33.4 55Q40 66.4 46.6 55Z"/><path class="f-tongue" d="M36.6 60.4Q40 64 43.4 60.4Q40 58.4 36.6 60.4Z"/></g>
+    <path class="f-smile" d="${F.smile}"/>
+    <path class="f-soft" d="${F.soft}"/>
+    ${ell(F.o, 'f-o f-ink')}
+    <g class="f-open"><path class="f-ink" d="${F.open}"/><path class="f-tongue" d="${F.tongue}"/></g>
   </g>
 </g></g>
-<g class="f-dots"><circle cx="62" cy="24.5" r="1.8"/><circle cx="67.2" cy="18.6" r="2.3"/><circle cx="72.8" cy="12" r="2.8"/></g>
-<g class="f-sparkles"><path d="${star(9, 31, 4)}"/><path d="${star(71.5, 33, 3.4)}"/><path d="${star(11, 65, 3)}"/><path d="${star(70, 66, 4)}"/></g>
-<path class="f-heart" d="M66.5 36C60.8 32.2 61.6 27.6 64.5 27.6C65.7 27.6 66.5 28.5 66.5 29.5C66.5 28.5 67.3 27.6 68.5 27.6C71.4 27.6 72.2 32.2 66.5 36Z"/>`;
+<g class="f-dots">${F.dots.map((c) => dot(c)).join('')}</g>
+<g class="f-sparkles">${paths(F.sparkles)}</g>
+<path class="f-heart" d="${F.heart}"/>`;
 
 let count = 0;
 
